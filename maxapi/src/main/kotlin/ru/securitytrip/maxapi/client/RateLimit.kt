@@ -38,6 +38,7 @@ public class RateLimit private constructor(
     public val perChatAnswersPerSecond: Double?,
     /** How many answers to button presses in one chat may go at once. */
     public val perChatAnswersBurst: Int,
+    internal val limitMessageWrites: Boolean = false,
 ) {
     @JvmOverloads
     public constructor(
@@ -62,7 +63,7 @@ public class RateLimit private constructor(
      */
     @JvmOverloads
     public fun withPerChatAnswers(perSecond: Double?, burst: Int = 1): RateLimit =
-        RateLimit(requestsPerSecond, this.burst, perChatRequestsPerSecond, perChatBurst, perSecond, burst)
+        RateLimit(requestsPerSecond, this.burst, perChatRequestsPerSecond, perChatBurst, perSecond, burst, limitMessageWrites)
 
     override fun toString(): String =
         "RateLimit(requestsPerSecond=$requestsPerSecond, burst=$burst, " +
@@ -73,11 +74,14 @@ public class RateLimit private constructor(
     public companion object {
         /**
          * The limits of Max: 30 requests per second to the API and 2 answers to button presses per
-         * second in one chat. Requests are spread evenly (a burst of 1), so no second holds more
+         * second in one chat. Sends (including scheduled ones) are limited to two per second per
+         * destination. Edits and deletions each get two requests per second per known chat.
+         * Message IDs whose chat is unknown share a fallback bucket for each operation.
+         * Requests are spread evenly (a burst of 1), so no second holds more
          * requests than the server allows.
          */
         @JvmField
-        public val MAX: RateLimit = RateLimit(requestsPerSecond = 30.0, burst = 1).withPerChatAnswers(2.0)
+        public val MAX: RateLimit = RateLimit(30.0, 1, null, 1, 2.0, 1, limitMessageWrites = true)
     }
 }
 
@@ -117,6 +121,21 @@ internal class RateLimiter(private val limit: RateLimit, private val nanoTime: (
     /** Per-chat buckets of answers to button presses. */
     private val answers = BucketMap()
 
+    private val sends = BucketMap()
+    private val edits = BucketMap()
+    private val deletions = BucketMap()
+    private val unknownEdits = TokenBucket(2.0, 1, nanoTime)
+    private val unknownDeletions = TokenBucket(2.0, 1, nanoTime)
+
+    suspend fun acquireMessage(method: String, destination: Long?) {
+        if (!limit.limitMessageWrites) return
+        when (method) {
+            "POST" -> if (destination != null) sends.bucket(destination, 2.0, 1).acquire()
+            "PUT" -> (destination?.let { edits.bucket(it, 2.0, 1) } ?: unknownEdits).acquire()
+            "DELETE" -> (destination?.let { deletions.bucket(it, 2.0, 1) } ?: unknownDeletions).acquire()
+        }
+    }
+
     /**
      * Waits until a request may go. [chatId] is the chat the request addresses, if known;
      * [answer] tells that the request answers a button press in that chat.
@@ -149,36 +168,33 @@ internal class RateLimiter(private val limit: RateLimit, private val nanoTime: (
     }
 }
 
-/**
- * Chats of recently dispatched button presses by `callback_id`, because `POST /answers` does not
- * name the chat. Filled by [ru.securitytrip.maxapi.bot.MaxBot]; old presses are forgotten.
- */
-internal class CallbackChats {
+/** Bounded index for operations that carry a callback or message id instead of a chat id. */
+internal class ChatIds {
     private val chats = object : LinkedHashMap<String, Long>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>): Boolean = size > MAX_CALLBACKS
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>): Boolean = size > CAPACITY
     }
 
-    fun remember(callbackId: String, chatId: Long): Unit = synchronized(chats) { chats[callbackId] = chatId }
+    fun remember(id: String, chatId: Long): Unit = synchronized(chats) { chats[id] = chatId }
 
-    fun chatOf(callbackId: String?): Long? = callbackId?.let { synchronized(chats) { chats[it] } }
+    fun chatOf(id: String?): Long? = id?.let { synchronized(chats) { chats[it] } }
 
     internal val size: Int get() = synchronized(chats) { chats.size }
 
     internal companion object {
-        const val MAX_CALLBACKS = 10_000
+        const val CAPACITY = 10_000
     }
 }
 
 /**
  * Ids of the button presses answered with `POST /answers`, kept while a bot with
- * `BotConfig.autoAnswerCallbacks` turns [enabled] on. Bounded like [CallbackChats].
+ * `BotConfig.autoAnswerCallbacks` turns [enabled] on. Bounded like [ChatIds].
  */
 internal class AnsweredCallbacks {
     @Volatile
     var enabled = false
 
     private val ids = object : LinkedHashMap<String, Unit>() {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>): Boolean = size > CallbackChats.MAX_CALLBACKS
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>): Boolean = size > ChatIds.CAPACITY
     }
 
     fun add(callbackId: String?) {

@@ -5,6 +5,8 @@ import ru.securitytrip.maxapi.client.MaxJson
 import ru.securitytrip.maxapi.events.RequestEvent
 import ru.securitytrip.maxapi.events.UpdateEvent
 import ru.securitytrip.maxapi.events.WebhookResubscribeEvent
+import ru.securitytrip.maxapi.model.update.ScheduledMessageFailedUpdate
+import java.util.concurrent.TimeUnit
 import java.io.IOException
 import java.time.Duration
 import kotlin.test.Test
@@ -44,6 +46,35 @@ class MaxMetricsTest {
         assertEquals(1, count("type", "bot_started", "handled", "true", "outcome", "SUCCESS", "exception", "none"))
         assertEquals(1, count("handled", "false"))
         assertEquals(1, count("outcome", "ERROR", "exception", "IllegalStateException"))
+    }
+
+    @Test
+    fun `failure tags have bounded cardinality even with unknown reason codes`() {
+        for (reason in listOf(1, null, 2, 10)) {
+            val update = ScheduledMessageFailedUpdate(1, "mid", -1, 3, reason)
+            metrics.onUpdate(UpdateEvent(update, false, Duration.ZERO, null))
+        }
+        fun failures(reason: String) = registry.get(MaxMetrics.SCHEDULED_FAILURES).tag("reason", reason).counter().count()
+        assertEquals(1.0, failures("attempts_exhausted"))
+        assertEquals(1.0, failures("unspecified"))
+        assertEquals(2.0, failures("other"))
+    }
+
+    @Test
+    fun `only confirmed scheduled deliveries contribute to the delay timer`() {
+        val times = mutableMapOf("order-7" to 1000L)
+        val listener = MaxMetrics(registry) { times.remove(it.body?.text) }
+        val update = MaxJson.parseUpdate("""{"update_type":"message_created","timestamp":1830,
+            "message":{"recipient":{"chat_id":-1},"timestamp":1250,"body":{"mid":"final","text":"order-7"}}}""")
+        val event = UpdateEvent(update, true, Duration.ofSeconds(4), null)
+        metrics.onUpdate(event)
+        repeat(2) { listener.onUpdate(event) }
+        metrics.recordScheduledDelivery(100, 90)
+        val timer = registry.get(MaxMetrics.SCHEDULED_DELAY).timer()
+        assertEquals(2L, timer.count())
+        assertEquals(250.0, timer.totalTime(TimeUnit.MILLISECONDS))
+        kotlin.test.assertFailsWith<IllegalArgumentException> { metrics.recordScheduledDelivery(-1, 0) }
+        kotlin.test.assertFailsWith<IllegalArgumentException> { metrics.recordScheduledDelivery(0, -1) }
     }
 
     @Test

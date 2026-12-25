@@ -12,6 +12,33 @@ their own section if there is one, and the `x.y.z` section otherwise.
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-26
+
+### Added
+
+- Five scheduled message methods for Kotlin and both Java clients, including UUID v4 idempotency
+  keys for scheduling. Four typed channel updates cover creation, editing, removal and failed delivery.
+- `CommentRemovedUpdate.userIdOrNull` for comments posted on behalf of a channel.
+- In-memory scheduled messages in `BotTester`, explicit delivery and failure controls, and
+  executable Kotlin and Java examples.
+- Micrometer counters for delivery failure notifications and a delay timer for correlated publications.
+- Spring Boot application tests across 3.4, 3.5, 4.0, 4.1 and 4.2, and a weekly MAX API schema
+  and documentation check.
+
+### Fixed
+
+- Accept channel `bot_removed` updates without a user and omit absent comment author IDs on serialization.
+- Check the 12-attachment limit and allow at most one inline keyboard before sending a request.
+- Fix API reference links to HTML and Markdown formats and the Spring Boot health configuration.
+
+### Changed
+
+- `RateLimit.MAX` limits sends per destination and throttles edits and deletions per chat.
+- When recompiling Kotlin code, check nullable `BotRemovedFromChatUpdate.user` and exhaustive
+  `when` expressions over updates. See the [migration notes](https://github.com/SecurityTrip/maxapi/blob/v1.5.3/MIGRATION.md#from-152-to-153).
+- Use Spring Boot 4.2.0 for examples and Boot 4 integration tests, retaining the 3.4 and 4.0 baselines.
+- Update Gradle to 9.9.4, Gradle Actions to 6.5.0 and upload-pages-artifact to 5.0.1.
+
 ## [1.5.2] - 2026-11-27
 
 ### Security
@@ -434,7 +461,8 @@ First release candidate.
   graceful stop, webhook handler with secret verification.
 - Kotlin DSL and Java builders for messages and keyboards.
 
-[Unreleased]: https://github.com/SecurityTrip/maxapi/compare/v1.5.2...HEAD
+[Unreleased]: https://github.com/SecurityTrip/maxapi/compare/v1.5.3...HEAD
+[1.5.3]: https://github.com/SecurityTrip/maxapi/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/SecurityTrip/maxapi/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/SecurityTrip/maxapi/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/SecurityTrip/maxapi/compare/v1.4.0...v1.5.0

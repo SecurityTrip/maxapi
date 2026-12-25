@@ -54,6 +54,7 @@ bot.startPolling()
   - [Вебхуки](#вебхуки)
 - [Клиент API](#клиент-api)
   - [Вызов методов](#вызов-методов)
+  - [Отложенные сообщения](#отложенные-сообщения)
   - [Клиент в Java](#клиент-в-java)
   - [Сборка сообщений](#сборка-сообщений)
   - [Форматирование](#форматирование)
@@ -193,16 +194,16 @@ Maven-репозиторий командой `./gradlew publishToMavenLocal` и
 |-------------------|----------------------------------------------------------------|
 | Java              | 17 или новее                                                   |
 | Kotlin            | 1.9.25 или новее (собирается компилятором 2.4 под API 2.0)      |
-| Max Bot API       | спецификация 0.0.34; новые возможности сервера приходят как объекты `Unknown*` |
-| Spring Boot       | 3.4 и новее, включая 4.x (тесты на 3.4, 3.5, 4.0 и 4.1)        |
+| Max Bot API       | спецификация 0.0.34 и [изменения за декабрь 2026](https://dev.max.ru/docs-api/changelog-api/) |
+| Spring Boot       | тесты на 3.4, 3.5, 4.0, 4.1 и 4.2                             |
 | Ktor              | 3.x (собирается и тестируется на 3.6)                          |
 | Micrometer        | 1.14 или новее                                                 |
 | OpenTelemetry     | API 1.43 или новее                                             |
 | GraalVM native    | метаданные в jar `maxapi`, подсказки Spring AOT в стартере; см. [Нативный образ](#нативный-образ) |
 | Lettuce (Redis)   | 6.4 или новее (публикуется с 7.9, тестируется с Redis 7.4)    |
-| JDBC              | любая база со стандартным SQL (тестируется на H2 2.4 и PostgreSQL 17) |
+| JDBC              | любая база со стандартным SQL (тестируется на H2 2.5 и PostgreSQL 17) |
 
-Совместимость зависимостей проверяется с BOM Spring Boot 3.4, 3.5, 4.0 и 4.1. Стартер при запуске
+Совместимость зависимостей проверяется с BOM каждой из этих версий. Стартер при запуске
 проверяет минимальные версии Kotlin, kotlinx.coroutines и Jackson, необходимые для работы MaxAPI.
 
 MaxAPI публикует Jackson 2.18.12 с исправлениями безопасности. Если BOM приложения управляет
@@ -462,7 +463,7 @@ bot.onBotStarted {
 обрабатывается через `on<T>`:
 
 ```kotlin
-bot.on<BotAddedToChatUpdate> { reply("Hi everyone! Thanks for adding me, ${update.user.firstName}") }
+bot.on<BotAddedToChatUpdate> { reply(update.user?.let { "Thanks for adding me, ${it.firstName}!" } ?: "Hello!") }
 bot.on<MessageEditedUpdate> { println("Edited: ${update.message.body?.text}") }
 bot.on<UserAddedToChatUpdate> { reply("Welcome, ${update.user.firstName}!") }
 ```
@@ -472,7 +473,8 @@ bot.onUpdate(BotAddedToChatUpdate.class, ctx -> ctx.replyBlocking("Hi everyone!"
 ```
 
 В групповых чатах бот получает сообщения и события участников, только если он администратор с
-правом `read_all_messages`.
+правом `read_all_messages`. Для события `bot_admin_permissions_changed` нужна подписка
+через вебхук. MAX пока не отправляет его через long polling.
 
 ### Фильтры
 
@@ -923,7 +925,7 @@ client.pinMessage(chatId, sent.body!!.mid, notify = false)
 client.close()
 ```
 
-Все 33 метода по разделам:
+Клиент поддерживает 33 метода из OpenAPI 0.0.34 и пять методов отложенной отправки.
 
 | Раздел        | Методы                                                                                                    |
 |---------------|-----------------------------------------------------------------------------------------------------------|
@@ -932,6 +934,7 @@ client.close()
 | Участники     | `getMembership`, `getMembers`, `addMembers` (ограничен), `removeMember`, `getAdmins`, `postAdmins`, `deleteAdmins` |
 | Сообщения     | `getMessages`, `getMessageById`, `sendMessage`, `editMessage`, `deleteMessage`, `answerOnCallback`, `getVideoAttachmentDetails` |
 | Комментарии   | `getComments`, `getCommentById`, `sendComment`, `editComment`, `deleteComment`                            |
+| Отложенные сообщения | `getScheduledMessages`, `getScheduledMessageById`, `sendScheduledMessage`, `editScheduledMessage`, `deleteScheduledMessage` |
 | События       | `getUpdates`, `getSubscriptions`, `subscribe`, `unsubscribe`                                              |
 | Загрузка      | `getUploadUrl`                                                                                            |
 
@@ -949,6 +952,38 @@ client.close()
 ```kotlin
 client.getMessages(chatId = chatId, count = 10)
 client.removeMember(chatId, userId, block = true)
+```
+
+[Сообщения и посты бота](https://dev.max.ru/docs-api/methods/PUT/messages/) можно редактировать
+в течение семи суток после отправки, в том числе с вложениями.
+В каналах у событий `bot_added` и `bot_removed` может отсутствовать `user`. Если комментарий был
+оставлен от имени канала, при его удалении `CommentRemovedUpdate.userIdOrNull` вернёт `null`.
+Старое свойство `userId` в этом случае возвращает 0.
+
+### Отложенные сообщения
+
+MAX [планирует отправку](https://dev.max.ru/docs-api/use-cases/scheduled-messages/) в диалог,
+группу или канал на срок до 365 дней с момента создания. Комментарии отложить нельзя.
+
+```kotlin
+val at = System.currentTimeMillis() + 3_600_000
+val pending = client.sendScheduledMessage(message { text("Напоминание") }, at, chatId = chatId)
+val mid = requireNotNull(pending.body).mid
+val updated = client.editScheduledMessage(mid, NewMessageBody.text("Через два часа"), at + 3_600_000)
+val currentId = requireNotNull(updated.body).mid
+```
+
+Время задаётся в миллисекундах Unix. При переносе используйте новый `mid` из ответа.
+После публикации окончательный `mid` приходит в `message_created`. Клиент создаёт UUID v4 для
+`Idempotency-Key` и сохраняет его при автоматических повторах. При ручном повторе передайте
+тот же `idempotencyKey`, что и в первом вызове.
+
+События `scheduled_message_created`, `scheduled_message_edited`, `scheduled_message_removed`
+и `scheduled_message_failed` пока приходят только для каналов. Пример обработчика ошибки
+доставки приведён ниже.
+
+```kotlin
+bot.on<ScheduledMessageFailedUpdate> { println("Не отправлено ${update.messageId}, причина ${update.reason}") }
 ```
 
 ### Клиент в Java
@@ -1138,7 +1173,9 @@ client.sendMessageToChat(chatId, message { text("Here is the report"); attach(fi
 | `AUDIO` | MP3, WAV, M4A и другие                | 256 МБ и 60 минут              |
 | `FILE`  | любые распространённые форматы        | 4 ГБ                           |
 
-Аудио, файл, стикер и контакт должны быть единственным вложением сообщения.
+Изображения и видео можно объединять с одной клавиатурой, всего до 12 вложений.
+К одному файлу можно добавить одну клавиатуру, к контакту — одну кнопку.
+Стикеры и аудио отправляйте отдельно.
 
 Крупные медиафайлы могут ещё обрабатываться на сервере в момент отправки сообщения. Тогда сервер
 отвечает `attachment.not.ready`, и `sendMessage`, `editMessage` и `answerOnCallback` повторяют
@@ -1327,7 +1364,7 @@ Build Tools на GraalVM JDK 17 или новее:
 
 ```kotlin
 plugins {
-    id("org.springframework.boot") version "4.1.1"
+    id("org.springframework.boot") version "4.2.0"
     id("org.graalvm.buildtools.native") version "1.1.8"
 }
 ```
@@ -1548,7 +1585,12 @@ try (BotTester tester = new BotTester()) {
   управление после его завершения; исключение из обработчика пробрасывается, и тест падает.
 - `sentMessages`, `callbackAnswers` и `calls` (каждый запрос с методом, путём, параметрами и телом)
   показывают, что сделал бот.
-- На вызовы приходят ответы по умолчанию: `sendMessage` возвращает сообщение, `getMyInfo` — бота
+- `scheduledMessages` показывает очередь отложенных сообщений. Все пять методов работают в памяти.
+  Повторный запрос с тем же ключом не создаёт копию. При переносе меняется ID.
+  `tester.deliverScheduled(mid)` имитирует публикацию с новым ID, а `tester.failScheduled(mid)`
+  отправляет в обработчик событие ошибки для поста. В Java используйте `deliverScheduledBlocking`
+  и `failScheduledBlocking`. Часы переводить не нужно. Вложения проверяйте через `calls`.
+- По умолчанию `sendMessage` возвращает сообщение, `getMyInfo` — бота
   `test_bot`, остальные методы — `{"success":true}`. `stub("GET", "/chats/42", json)` задаёт ответ
   для вызовов, результат которых читает обработчик, а со статусом вроде 404 — для проверки обработки
   ошибок.
@@ -1745,8 +1787,12 @@ Spring Boot включает ограничение частоты и дедуп
 
 **Ограничение частоты.** `RateLimit` заставляет клиент ждать, а не получать ответы 429: token
 bucket для всех запросов и, при желании, отдельный для каждого чата и для ответов на нажатия кнопок
-в каждом чате. `RateLimit.MAX` соблюдает лимиты Max: 30 запросов в секунду и не больше 2 ответов на
-нажатия (`POST /answers`) в секунду в одном чате; запросы идут равномерно, без пачек.
+в каждом чате. `RateLimit.MAX` допускает до 30 запросов в секунду, до двух отправок одному
+адресату (включая отложенные) и до двух ответов на нажатия в одном чате за секунду.
+Для каждого чата действует отдельный лимит в две правки и два удаления за секунду.
+Клиент запоминает чаты последних 10 000 сообщений из ответов API и событий. После перезапуска
+связь можно восстановить через `client.rememberMessageChat(mid, chatId)`. Для неизвестных ID
+остаются два общих лимита, один на правки и один на удаления.
 
 ```kotlin
 MaxClientConfig(token, rateLimit = RateLimit.MAX)
@@ -1806,6 +1852,13 @@ val metrics = MaxMetrics(meterRegistry)
 val client = MaxClient(MaxClientConfig(token, eventListener = metrics))
 val bot = MaxBot(client, BotConfig(eventListener = metrics))
 ```
+
+`max.bot.scheduled.failures` считает события ошибок доставки по причине (`reason`).
+Таймер `max.bot.scheduled.delivery.delay` измеряет опоздание публикации относительно плана.
+Поскольку MAX меняет `mid`, передайте в `MaxMetrics(meterRegistry) { message -> ... }` функцию,
+которая по уникальному ключу приложения однократно возвращает плановое время в миллисекундах
+или `null` для остальных сообщений. Если публикацию подтверждает другой сервис, вызовите
+`metrics.recordScheduledDelivery(scheduledAt, deliveredAt)` вместо этой функции.
 
 Со стартером Spring Boot достаточно подключить `maxapi-micrometer`, если в приложении есть
 `MeterRegistry` (например, из Actuator); остальные бины `MaxEventListener` подключаются тоже.
@@ -1968,8 +2021,20 @@ PostgreSQL и Redis через Testcontainers, поэтому для них ну
 Модуль `integration-tests` запускает приложение Spring Boot целиком против фейкового сервера Max:
 long polling с перезапуском посреди диалога на PostgreSQL и на Redis (диалог продолжается, polling
 идёт с сохранённого marker, повторная доставка отбрасывается) и вебхук на настоящем Tomcat с
-проверкой секрета и дедупликацией. Отдельно их можно запустить командой
-`./gradlew :integration-tests:test`.
+проверкой секрета и дедупликацией. Команда `./gradlew :integration-tests:check` запускает
+весь набор на Spring Boot 3.4, 3.5, 4.0, 4.1 и 4.2.
+
+Для отдельной проверки MAX задайте `MAX_BOT_TOKEN` и `MAX_TEST_USER_ID` тестового диалога.
+[Kotlin](examples/src/main/kotlin/ru/securitytrip/maxapi/examples/ScheduledMessages.kt)
+проверяет создание, повтор с тем же UUID, чтение, перенос и отмену. Для проверки фактической
+доставки одного сообщения добавьте `--args="--deliver"` к первой команде.
+[Java](examples/src/main/java/ru/securitytrip/maxapi/examples/JavaScheduledMessages.java)
+показывает перенос и отмену через блокирующий клиент.
+
+```bash
+./gradlew :examples:run -PmainClass=ru.securitytrip.maxapi.examples.ScheduledMessagesKt
+./gradlew :examples:run -PmainClass=ru.securitytrip.maxapi.examples.JavaScheduledMessages
+```
 
 У каждого модуля библиотеки 100% покрытия строк, и `./gradlew check` (входит в `build`) падает,
 если изменение его снижает или если покрытие ветвей опускается ниже 95% (Kotlin генерирует
@@ -1990,8 +2055,13 @@ long polling с перезапуском посреди диалога на Post
 
 Библиотека сверяется со спецификацией API в [maxapi/spec/schema.yaml](maxapi/spec/schema.yaml):
 `SpecConformanceTest` сравнивает её методы, типы событий, вложений, кнопок, разметки и перечисления с
-клиентом и моделями. Чтобы поддержать новую версию Max Bot API, замените этот файл и запустите
-тесты: упавшие проверки покажут, что нужно добавить.
+клиентом и моделями. Схема 0.0.34 пока не содержит отложенных сообщений. Их события перечислены
+отдельно в `SpecConformanceTest`, а запросы всех трёх клиентов проверяет `ClientMethodsTest`.
+При обновлении схемы запустите тесты и сверьтесь с [историей изменений MAX](https://dev.max.ru/docs-api/changelog-api/).
+
+Workflow `MAX API changes` еженедельно сверяет схему и 19 страниц документации.
+Локальная проверка — `python scripts/check_max_docs.py`. После разбора изменений обновите
+контрольные суммы командой `python scripts/check_max_docs.py --refresh`. Схему она не меняет.
 
 Если тест записан как `fun name() = runBlocking { ... }`, укажите тип возврата явно:
 `fun name(): Unit = runBlocking { ... }`. Иначе тест, последнее выражение которого возвращает

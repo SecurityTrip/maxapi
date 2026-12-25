@@ -1,0 +1,28 @@
+name: MAX API changes
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/max-docs.yml'
+      - 'scripts/check_max_docs.py'
+      - 'scripts/test_check_max_docs.py'
+      - 'maxapi/spec/**'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the change detector offline
+        run: python3 -B -m unittest discover -s scripts
+      - name: Compare the reviewed schema and documentation with MAX
+        run: python3 scripts/check_max_docs.py

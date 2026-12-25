@@ -20,6 +20,8 @@ import ru.securitytrip.maxapi.model.chat.SenderAction
 import ru.securitytrip.maxapi.model.message.CallbackAnswer
 import ru.securitytrip.maxapi.model.message.NewMessageBody
 import ru.securitytrip.maxapi.model.update.BotAddedToChatUpdate
+import ru.securitytrip.maxapi.model.update.BotRemovedFromChatUpdate
+import ru.securitytrip.maxapi.model.update.CommentRemovedUpdate
 import ru.securitytrip.maxapi.model.update.UpdateType
 import java.time.Duration
 import kotlin.test.AfterTest
@@ -196,6 +198,52 @@ class MaxClientTest {
         offline.use {
             assertFailsWith<MaxNetworkException> { runBlocking { it.getMyInfo() } }
         }
+    }
+
+    @Test
+    fun `channel removals without an actor do not break the polling batch`(): Unit = runBlocking {
+        server.enqueue(json("""{"updates":[
+            {"update_type":"bot_removed","timestamp":1,"chat_id":-5,"is_channel":true},
+            {"update_type":"comment_removed","timestamp":2,"chat_id":-5,"post_id":"p","message_id":"c","user_id":null},
+            {"update_type":"comment_removed","timestamp":3,"chat_id":-5,"post_id":"p","message_id":"d","user_id":17}
+        ],"marker":4}"""))
+        val updates = client.getUpdates()
+        assertNull(assertIs<BotRemovedFromChatUpdate>(updates.updates[0]).user)
+        assertNull(assertIs<CommentRemovedUpdate>(updates.updates[1]).userIdOrNull)
+        assertEquals(17L, assertIs<CommentRemovedUpdate>(updates.updates[2]).userIdOrNull)
+        assertEquals(4L, updates.marker)
+    }
+
+    @Test
+    fun `scheduled retries use the original key and ids use CSV`(): Unit = runBlocking {
+        server.enqueue(json("""{"code":"attachment.not.ready","message":"processing"}""", code = 400))
+        server.enqueue(json("""{"message":${messageJson()}}"""))
+        val key = java.util.UUID.randomUUID()
+        client.sendScheduledMessage(NewMessageBody.text("hi"), System.currentTimeMillis() + 60_000, userId = 9, idempotencyKey = key)
+        repeat(2) {
+            val request = server.take()
+            assertEquals("9", request.url.queryParameter("user_id"))
+            assertEquals(key.toString(), request.headers["Idempotency-Key"])
+        }
+        server.enqueue(json("""{"messages":[]}"""))
+        assertTrue(client.getScheduledMessages(messageIds = listOf("m1", "m2")).isEmpty())
+        assertEquals("m1,m2", server.take().url.queryParameter("message_ids"))
+    }
+
+    @Test
+    fun `invalid scheduled requests fail before HTTP`(): Unit = runBlocking {
+        val body = NewMessageBody.text("hello")
+        val at = System.currentTimeMillis() + 60_000
+        assertFailsWith<IllegalArgumentException> { client.getScheduledMessages() }
+        assertFailsWith<IllegalArgumentException> { client.getScheduledMessages(1, listOf("a")) }
+        assertFailsWith<IllegalArgumentException> { client.getScheduledMessages(messageIds = List(51) { "a" }) }
+        assertFailsWith<IllegalArgumentException> { client.getScheduledMessages(1, count = 101) }
+        assertFailsWith<IllegalArgumentException> { client.sendScheduledMessage(body, at) }
+        assertFailsWith<IllegalArgumentException> { client.sendScheduledMessage(body, at, 1, 2) }
+        assertFailsWith<IllegalArgumentException> { client.sendScheduledMessage(body, 1, 1) }
+        assertFailsWith<IllegalArgumentException> { client.sendScheduledMessage(body, at, 1, idempotencyKey = java.util.UUID(0, 0)) }
+        assertFailsWith<IllegalArgumentException> { client.editScheduledMessage("a", body, at + Duration.ofDays(365).toMillis()) }
+        assertEquals(0, server.requestCount)
     }
 
     @Test

@@ -54,9 +54,9 @@ public class MaxBotProperties {
     public var trustRussianRootCa: Boolean = true
 
     /**
-     * Client-side rate limit: [RateLimitPreset.MAX] (default since 1.5.0) keeps to the limits of Max (30
-     * requests per second, 2 answers to button presses per second in a chat), so that a broadcast or a
-     * burst of updates does not run into 429 answers; [RateLimitPreset.NONE] does not limit.
+     * [RateLimitPreset.MAX] (default since 1.5.0) limits the client to 30 requests per second
+     * and applies the message and callback limits described by [RateLimit.MAX].
+     * [RateLimitPreset.NONE] disables rate limiting.
      * A [MaxClientConfigCustomizer] can set any other `RateLimit`.
      */
     public var rateLimit: RateLimitPreset = RateLimitPreset.MAX

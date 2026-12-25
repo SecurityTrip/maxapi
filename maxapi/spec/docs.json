@@ -1,0 +1,21 @@
+{
+  "changelog-api": "123f585fb366815f4bc0c59171124f3cead6f152bdc548aacf15c1726f09ff2a",
+  "methods/DELETE/messages": "469f61f1fae23b78cb11d0cf62997f1d26e61534716c21b506aa8e8d7212af8b",
+  "methods/DELETE/scheduled-messages": "c58584f9d2880d068e1f167a3fbea8064e54b25c3a0f54bad54cd43a37174fe0",
+  "methods/GET/messages": "7ae571577fca2be97a2c9bb9c16ae111b32996e127d60a7c0bb2a37e0101f169",
+  "methods/GET/scheduled-messages": "edb86119e2d1c70fdb1afc623f11e92a6022490fa6254890934e1f4b802230b7",
+  "methods/GET/scheduled-messages/-messageId-": "1666e9cef29cd5d11393336e2807c7e366fb63709692bc56089d3c766fee1d97",
+  "methods/GET/updates": "f11bfc84910a1ea0afa173c133a52d61012820ad1ded281207b429e71d59cf7d",
+  "methods/POST/answers": "ceb76f4a9897f62eb30a87dde8ce1f74b898351334257eec4bd9f81936699b87",
+  "methods/POST/messages": "a39dbb51191a4c7b86ceb606fcab8794e0d1819ba67456ceaf40152c874ac26c",
+  "methods/POST/scheduled-messages": "57a0505894345acd3da22716cf644467751f50cf0722ff5dff2b5b794442b9f8",
+  "methods/POST/subscriptions": "3e0c47546f91adc8b38e02b2846682b495e315d12b9307cfb5d173006ad8e9ad",
+  "methods/POST/uploads": "4294a246fad2c524d40ace52dd18a8c6bc7fbe067453a54704e1ef6c06dfd4cc",
+  "methods/PUT/messages": "383ca4ddcb5cb6e07012dff2483910b4d365936670c46109da4d93e28eaff06e",
+  "methods/PUT/scheduled-messages": "c3e2db5a69c4b4670459911095f24e89514f17706cb0f847479d1e3877c14598",
+  "objects/Message": "dbe4f45d1127cba619a45cccde6d83925780c6883e5e6769986964cf1cf29d17",
+  "objects/NewMessageBody": "2b352be252d03738f99e8490a09face5d8ac014d99fffd63ac04553bfb65d324",
+  "objects/NewScheduledMessageBody": "82ebf2b8984920891f7763d81bb87d7d25cefcc0146f92ecc594689551173d38",
+  "objects/ScheduledMessage": "ce299c244473c0717a1ade775d5efcb77bf5f5837fe3ce9077ef1522a5fe2204",
+  "objects/Update": "1603c9f05bee944e3e92c2883153fbc5990986544225e805c981f4493b7b09be"
+}

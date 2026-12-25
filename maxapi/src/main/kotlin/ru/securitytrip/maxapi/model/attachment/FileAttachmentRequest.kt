@@ -1,6 +1,6 @@
 package ru.securitytrip.maxapi.model.attachment
 
-/** A file to attach. It must be the only attachment of the message. */
+/** A single file, optionally accompanied by one inline keyboard. */
 public data class FileAttachmentRequest(
     val payload: UploadedInfo,
 ) : AttachmentRequest() {

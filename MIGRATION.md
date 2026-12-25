@@ -76,6 +76,20 @@ New and off by default: `RateLimit`, `MarkerStore`, `UpdateDeduplicator`, `handl
 
 No API changes. 1.0 adds this guide, the compatibility policy and module documentation.
 
+## From 1.5.2 to 1.5.3
+
+- MAX omits the actor when a bot is removed from a channel. Use `update.user?.userId` with
+  `BotRemovedFromChatUpdate`. For deleted comments, prefer `update.userIdOrNull`. The existing
+  primitive `userId` getter returns 0 when the author was a channel.
+- If you match all cases of `Update` or `UpdateType` in Kotlin, handle the four new scheduled
+  message events or include an `else` branch. These events previously parsed as `UnknownUpdate`.
+- With `RateLimit.MAX` (the Spring starter default), sends to the same destination are spaced
+  500 ms apart. Edits and deletions have separate two-per-second limits per chat. Unknown IDs
+  share fallback limits. Call `client.rememberMessageChat(mid, chatId)` to restore a saved
+  mapping after restart. Custom rate limits keep their existing behavior.
+- A message with more than 12 attachments or multiple inline keyboards now fails locally.
+  Combine button rows into one keyboard and count it as one attachment.
+
 ## From 1.4 to 1.5
 
 1.5 keeps source and binary compatibility, but changes several defaults that made a bot easy to

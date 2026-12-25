@@ -3,6 +3,8 @@ package ru.securitytrip.maxapi
 import kotlinx.coroutines.runBlocking
 import ru.securitytrip.maxapi.bot.MaxBot
 import ru.securitytrip.maxapi.bot.Translations
+import ru.securitytrip.maxapi.client.MaxJson
+import ru.securitytrip.maxapi.model.update.ScheduledMessageCreatedUpdate
 import java.util.MissingResourceException
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
@@ -86,6 +88,21 @@ class TranslationsTest {
             bot.processUpdate(FakeApi.message("hi"))
         }
         assertEquals(listOf("Hello, Ann!", "2 apples", "Привет, Ann!", "2 яблока"), replies)
+    }
+
+    @Test
+    fun `scheduled channel posts reach the typed handler with their locale and time`(): Unit = runBlocking {
+        val replies = CopyOnWriteArrayList<String>()
+        MaxBot(api.client).use { bot ->
+            bot.on<ScheduledMessageCreatedUpdate> {
+                replies += texts.text(this, "hello", update.message.scheduledAt)
+            }
+            bot.processUpdate(MaxJson.parseUpdate("""{
+                "update_type":"scheduled_message_created","timestamp":1,"user_locale":"en",
+                "message":{"recipient":{"chat_id":-5,"chat_type":"channel"},"timestamp":1,"scheduled_at":123}
+            }"""))
+        }
+        assertEquals(listOf("Hello, 123!"), replies)
     }
 
     @Test

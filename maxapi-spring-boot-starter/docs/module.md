@@ -7,9 +7,10 @@ receives updates by long polling or through a webhook endpoint, as
 [MaxBotProperties][ru.securitytrip.maxapi.spring.MaxBotProperties] says. Controllers of a mini app backend get the
 checked user with [MaxWebAppUser][ru.securitytrip.maxapi.spring.MaxWebAppUser] parameters.
 
-The webhook endpoint works in Spring MVC and Spring WebFlux applications. With Spring Boot Actuator the
-health contributor `max` ([MaxBotHealthIndicator][ru.securitytrip.maxapi.spring.MaxBotHealthIndicator]
-and the storage) is registered; with `maxapi-micrometer` and `maxapi-opentelemetry` the bot records
+The webhook endpoint works in Spring MVC and Spring WebFlux applications. With Spring Boot Actuator,
+[MaxHealthAutoConfiguration][ru.securitytrip.maxapi.spring.MaxHealthAutoConfiguration] registers
+the `max` health contributor for the bot and its configured storage.
+With `maxapi-micrometer` and `maxapi-opentelemetry` the bot records
 metrics and spans. [MaxRuntimeHints][ru.securitytrip.maxapi.spring.MaxRuntimeHints] prepares the models
 for a GraalVM native image built with Spring AOT.
 

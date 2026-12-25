@@ -17,10 +17,18 @@ public final class ru/securitytrip/maxapi/test/BotTester : java/io/Closeable {
 	public synthetic fun <init> (Lru/securitytrip/maxapi/bot/BotConfig;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun clearCalls ()V
 	public fun close ()V
+	public final fun deliverScheduled (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun deliverScheduledBlocking (Ljava/lang/String;)Lru/securitytrip/maxapi/model/message/Message;
+	public final fun failScheduled (Ljava/lang/String;Ljava/lang/Integer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun failScheduled$default (Lru/securitytrip/maxapi/test/BotTester;Ljava/lang/String;Ljava/lang/Integer;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun failScheduledBlocking (Ljava/lang/String;)V
+	public final fun failScheduledBlocking (Ljava/lang/String;Ljava/lang/Integer;)V
+	public static synthetic fun failScheduledBlocking$default (Lru/securitytrip/maxapi/test/BotTester;Ljava/lang/String;Ljava/lang/Integer;ILjava/lang/Object;)V
 	public final fun getBot ()Lru/securitytrip/maxapi/bot/MaxBot;
 	public final fun getCallbackAnswers ()Ljava/util/List;
 	public final fun getCalls ()Ljava/util/List;
 	public final fun getClient ()Lru/securitytrip/maxapi/client/MaxClient;
+	public final fun getScheduledMessages ()Ljava/util/List;
 	public final fun getSentMessages ()Ljava/util/List;
 	public final fun pressButton (Ljava/lang/String;JJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun pressButton$default (Lru/securitytrip/maxapi/test/BotTester;Ljava/lang/String;JJLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;

@@ -1,12 +1,9 @@
 // Tests of whole applications built on the library: a Spring Boot application with the starter (on
 // Spring MVC or WebFlux, with Actuator), a fake Max server, and PostgreSQL and Redis in Docker.
-// The same tests run on the newest Spring Boot 4 (test) and 3 (testBoot3). Nothing here is published.
+// Exercise every supported Spring Boot minor with its own enforced BOM. Nothing here is published.
 plugins {
     alias(libs.plugins.kotlin.jvm)
 }
-
-val testBoot3: SourceSet = sourceSets.create("testBoot3")
-kotlin.sourceSets.named("testBoot3") { kotlin.srcDir("src/test/kotlin") }
 
 // Enforced, as the dependency management plugin of Spring Boot applications does: libraries get
 // exactly the versions of the BOM, older ones included, so a library that needs a newer version fails here.
@@ -28,7 +25,6 @@ fun DependencyHandler.application(configuration: String, bom: Provider<MinimalEx
 
 dependencies {
     application("testImplementation", libs.spring.boot.dependencies.latest)
-    application("testBoot3Implementation", libs.spring.boot3.dependencies.latest)
 }
 
 // Testcontainers is a tool of the tests: the version Spring Boot 3 manages cannot talk to current Docker engines.
@@ -45,16 +41,27 @@ kotlin {
     }
 }
 
-val testBoot3Task = tasks.register<Test>("testBoot3") {
-    description = "Runs the integration tests on Spring Boot 3."
-    group = LifecycleBasePlugin.VERIFICATION_GROUP
-    testClassesDirs = testBoot3.output.classesDirs
-    classpath = testBoot3.runtimeClasspath
-    shouldRunAfter(tasks.test)
-}
-
-tasks.check {
-    dependsOn(testBoot3Task)
+// Preserve the existing testBoot3 task for 3.5. Run the Docker-backed suites sequentially.
+var previous = tasks.test
+for ((name, bom) in mapOf(
+    "testBoot3" to libs.spring.boot3.dependencies.latest,
+    "testBoot34" to libs.spring.boot3.dependencies.asProvider(),
+    "testBoot40" to libs.spring.boot.dependencies.asProvider(),
+    "testBoot41" to libs.spring.boot41.dependencies,
+)) {
+    val suite = sourceSets.create(name)
+    kotlin.sourceSets.named(name) { kotlin.srcDir("src/test/kotlin") }
+    dependencies { application(suite.implementationConfigurationName, bom) }
+    val before = previous
+    val task = tasks.register<Test>(name) {
+        description = "Runs the application tests on Spring Boot ${bom.get().version}."
+        group = LifecycleBasePlugin.VERIFICATION_GROUP
+        testClassesDirs = suite.output.classesDirs
+        classpath = suite.runtimeClasspath
+        shouldRunAfter(before)
+    }
+    tasks.check { dependsOn(task) }
+    previous = task
 }
 
 tasks.withType<Test>().configureEach {

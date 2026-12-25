@@ -41,8 +41,12 @@ import ru.securitytrip.maxapi.model.message.MessageLinkType
 import ru.securitytrip.maxapi.model.message.MessageList
 import ru.securitytrip.maxapi.model.message.NewCommentBody
 import ru.securitytrip.maxapi.model.message.NewMessageBody
+import ru.securitytrip.maxapi.model.message.ScheduledMessage
+import ru.securitytrip.maxapi.model.message.ScheduledMessageList
+import ru.securitytrip.maxapi.model.message.ScheduledMessageRequest
 import ru.securitytrip.maxapi.model.message.SendCommentResult
 import ru.securitytrip.maxapi.model.message.SendMessageResult
+import ru.securitytrip.maxapi.model.message.SendScheduledMessageResult
 import ru.securitytrip.maxapi.model.subscription.GetSubscriptionsResult
 import ru.securitytrip.maxapi.model.subscription.Subscription
 import ru.securitytrip.maxapi.model.subscription.SubscriptionRequestBody
@@ -53,6 +57,8 @@ import ru.securitytrip.maxapi.model.user.BotCommandsInfo
 import ru.securitytrip.maxapi.model.user.BotCommandsPatch
 import ru.securitytrip.maxapi.model.user.BotInfo
 import java.io.Closeable
+import java.time.Duration
+import java.util.UUID
 
 /**
  * Client of [Max Bot API](https://dev.max.ru/docs-api).
@@ -98,6 +104,15 @@ public class MaxClient(public val config: MaxClientConfig) : Closeable {
 
     /** [java.util.concurrent.CompletableFuture]-based facade of this client for Java. Always returns the same instance. */
     public fun async(): MaxAsyncClient = asyncClient
+
+    /**
+     * Restores the chat of a saved message id for per-chat edit and delete limits after a restart.
+     * [RateLimit.MAX] learns this from messages and updates automatically for the 10,000 most
+     * recently used ids. This method makes no request and does not change the API parameters.
+     */
+    public fun rememberMessageChat(messageId: String, chatId: Long) {
+        transport.messageChats.remember(messageId, chatId)
+    }
 
     // ---------------------------------------------------------------- bots
 
@@ -351,7 +366,7 @@ public class MaxClient(public val config: MaxClientConfig) : Closeable {
     public suspend fun uploadAudio(source: UploadSource): AudioAttachmentRequest =
         AudioAttachmentRequest(UploadedInfo(uploadForToken(UploadType.AUDIO, source)))
 
-    /** Uploads a file of any common format, up to 4 GB. It must be the only attachment of a message. */
+    /** Uploads a file up to 4 GB. A message can carry one file and one inline keyboard. */
     public suspend fun uploadFile(source: UploadSource): FileAttachmentRequest =
         FileAttachmentRequest(UploadedInfo(uploadForToken(UploadType.FILE, source)))
 
@@ -401,15 +416,19 @@ public class MaxClient(public val config: MaxClientConfig) : Closeable {
         chatId: Long? = null,
         disableLinkPreview: Boolean? = null,
     ): Message {
+        val query = sendQuery(body, userId, chatId, disableLinkPreview)
+        return retryWhileAttachmentNotReady {
+            transport.execute("POST", listOf("messages"), SendMessageResult::class.java, query, body)
+        }.message
+    }
+
+    private fun sendQuery(body: NewMessageBody, userId: Long?, chatId: Long?, disableLinkPreview: Boolean?): Query {
         require((userId == null) != (chatId == null)) { "Exactly one of userId or chatId must be set" }
         require(!body.text.isNullOrEmpty() || !body.attachments.isNullOrEmpty() || body.link?.type == MessageLinkType.FORWARD) {
             "A message needs text, attachments or a forwarded message"
         }
         MaxLimits.check(body)
-        val query = Query().add("user_id", userId).add("chat_id", chatId).add("disable_link_preview", disableLinkPreview)
-        return retryWhileAttachmentNotReady {
-            transport.execute("POST", listOf("messages"), SendMessageResult::class.java, query, body)
-        }.message
+        return Query().add("user_id", userId).add("chat_id", chatId).add("disable_link_preview", disableLinkPreview)
     }
 
     /** Sends a message to a chat, channel or dialog. See [sendMessage]. */
@@ -484,7 +503,7 @@ public class MaxClient(public val config: MaxClientConfig) : Closeable {
         sendLongMessage(NewMessageBody(text = text), userId = userId)
 
     /**
-     * Replaces the content of a message sent by the bot.
+     * Replaces the content of a message sent by the bot up to seven days ago, with or without attachments.
      *
      * [NewMessageBody.attachments] set to `null` keeps the current attachments; an empty list
      * removes all of them (see [ru.securitytrip.maxapi.dsl.MessageBuilder.clearAttachments]).
@@ -549,6 +568,82 @@ public class MaxClient(public val config: MaxClientConfig) : Closeable {
     /** Answers a press of a callback button with a one-time notification. See [answerOnCallback]. */
     public suspend fun answerOnCallback(callbackId: String, notification: String): SimpleQueryResult =
         answerOnCallback(callbackId, CallbackAnswer(notification = notification))
+
+    // --------------------------------------------------- scheduled messages
+
+    /** Lists pending messages by chat or by up to 50 ids. [before] and [after] are Unix milliseconds. */
+    public suspend fun getScheduledMessages(
+        chatId: Long? = null,
+        messageIds: Collection<String>? = null,
+        before: Long? = null,
+        after: Long? = null,
+        count: Int? = null,
+    ): List<ScheduledMessage> {
+        require((chatId == null) != (messageIds == null)) { "Exactly one of chatId or messageIds must be set" }
+        require(messageIds == null || (messageIds.size in 1..50 && messageIds.none { it.isBlank() || ',' in it })) {
+            "Provide 1 to 50 individual message ids"
+        }
+        require(count == null || count in 1..100) { "count must be between 1 and 100" }
+        return transport.execute(
+            "GET", listOf("scheduled-messages"), ScheduledMessageList::class.java,
+            query = Query().add("chat_id", chatId).add("message_ids", messageIds)
+                .add("before", before).add("after", after).add("count", count),
+        ).messages
+    }
+
+    /** Returns a message by its current id before delivery. */
+    public suspend fun getScheduledMessageById(messageId: String): ScheduledMessage =
+        get(ScheduledMessage::class.java, "scheduled-messages", messageId)
+
+    /**
+     * Schedules a message to one user or chat for [scheduledAt] (Unix milliseconds, up to 365 days ahead).
+     * Reuse the same UUID v4 [idempotencyKey] when retrying the same operation manually.
+     */
+    public suspend fun sendScheduledMessage(
+        body: NewMessageBody,
+        scheduledAt: Long,
+        userId: Long? = null,
+        chatId: Long? = null,
+        disableLinkPreview: Boolean? = null,
+        idempotencyKey: UUID = UUID.randomUUID(),
+    ): ScheduledMessage {
+        val query = sendQuery(body, userId, chatId, disableLinkPreview)
+        checkSchedule(scheduledAt)
+        require(idempotencyKey.version() == 4 && idempotencyKey.variant() == 2) { "idempotencyKey must be a UUID v4" }
+        val request = ScheduledMessageRequest(body, scheduledAt)
+        return retryWhileAttachmentNotReady {
+            transport.execute(
+                "POST", listOf("scheduled-messages"), SendScheduledMessageResult::class.java,
+                query, request, idempotencyKey = idempotencyKey.toString(),
+            )
+        }.message
+    }
+
+    /**
+     * Edits a pending message. [scheduledAt] must be within 365 days of the original creation time.
+     * Use the returned message id for subsequent requests if the time changes.
+     */
+    public suspend fun editScheduledMessage(messageId: String, body: NewMessageBody, scheduledAt: Long): ScheduledMessage {
+        checkSchedule(scheduledAt)
+        MaxLimits.check(body)
+        return retryWhileAttachmentNotReady {
+            transport.execute(
+                "PUT", listOf("scheduled-messages"), ScheduledMessage::class.java,
+                Query().add("message_id", messageId), ScheduledMessageRequest(body, scheduledAt),
+            )
+        }
+    }
+
+    private fun checkSchedule(scheduledAt: Long) {
+        val now = System.currentTimeMillis()
+        require(scheduledAt > now && scheduledAt <= now + Duration.ofDays(365).toMillis()) {
+            "scheduledAt must be in the future, no more than 365 days ahead (Unix milliseconds)"
+        }
+    }
+
+    /** Cancels a pending message before its delivery time. */
+    public suspend fun deleteScheduledMessage(messageId: String): SimpleQueryResult =
+        delete(SimpleQueryResult::class.java, Query().add("message_id", messageId), "scheduled-messages")
 
     // ------------------------------------------------------------- comments
 

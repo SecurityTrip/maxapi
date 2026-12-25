@@ -7,6 +7,9 @@ import ru.securitytrip.maxapi.client.NotFoundException
 import ru.securitytrip.maxapi.dsl.message
 import ru.securitytrip.maxapi.model.chat.ChatType
 import ru.securitytrip.maxapi.model.message.CallbackAnswer
+import ru.securitytrip.maxapi.model.message.NewMessageBody
+import ru.securitytrip.maxapi.model.update.ScheduledMessageFailedUpdate
+import java.util.UUID
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,6 +23,63 @@ class BotTesterTest {
     @AfterTest
     fun tearDown() {
         tester.close()
+    }
+
+    @Test
+    fun `pending posts can be replayed queried moved and cancelled`(): Unit = runBlocking {
+        val at = System.currentTimeMillis() + 3_600_000
+        val key = UUID.randomUUID()
+        val body = NewMessageBody.text("one")
+        val client = tester.client
+        val post = client.sendScheduledMessage(body, at, chatId = -1, idempotencyKey = key)
+        assertEquals(post, client.sendScheduledMessage(body, at, chatId = -1, idempotencyKey = key))
+        val mid = post.body!!.mid
+        assertEquals(post, client.getScheduledMessageById(mid))
+        assertEquals(listOf(post), client.getScheduledMessages(messageIds = listOf(mid)))
+        assertEquals(mid, client.editScheduledMessage(mid, NewMessageBody.text("two"), at).body!!.mid)
+        val moved = client.editScheduledMessage(mid, NewMessageBody(), at + 1000)
+        assertEquals("two", moved.body!!.text)
+        assertEquals(at + 1000, moved.scheduledAt)
+        assertFailsWith<NotFoundException> { client.getScheduledMessageById(mid) }
+        assertFailsWith<NotFoundException> { client.editScheduledMessage(mid, body, at) }
+        val newer = client.sendScheduledMessage(body, at, chatId = -1)
+        val other = client.sendScheduledMessage(body, at, chatId = -2)
+        tester.clearCalls()
+        assertEquals(listOf(moved, newer, other), tester.scheduledMessages)
+        assertEquals(listOf(newer), client.getScheduledMessages(-1, count = 1))
+        assertEquals(listOf(newer, moved), client.getScheduledMessages(-1, before = at, after = 1))
+        assertTrue(client.getScheduledMessages(-1, before = 1).isEmpty())
+        assertTrue(client.getScheduledMessages(-1, after = at).isEmpty())
+        assertTrue(client.deleteScheduledMessage(moved.body!!.mid).success)
+        assertTrue(!client.deleteScheduledMessage(mid).success)
+        assertEquals(listOf(newer), client.getScheduledMessages(-1))
+        assertTrue(tester.sentMessages.isEmpty())
+        assertFailsWith<IllegalArgumentException> { tester.failScheduled("not-found") }
+        val keyboard = message { keyboard { row { callback("OK", "ok") } } }
+        val noText = client.sendScheduledMessage(keyboard, at, chatId = -2)
+        assertNull(noText.body!!.text)
+        assertEquals("ok", tester.calls.last().json!!.at("/attachments/0/payload/buttons/0/0/payload").asText())
+    }
+
+    @Test
+    fun `delivery and failure are deterministic and do not reuse pending ids`(): Unit = runBlocking {
+        val events = mutableListOf<String>()
+        tester.bot.onMessage { events += messageId!! }
+        tester.bot.on<ScheduledMessageFailedUpdate> { events += "failed ${update.reason}" }
+        val at = System.currentTimeMillis() + 60_000
+        val body = NewMessageBody.text("hi")
+        val id = tester.client.sendScheduledMessage(body, at, userId = 77).body!!.mid
+        assertFailsWith<IllegalArgumentException> { tester.failScheduled(id) }
+        val message = tester.deliverScheduledBlocking(id)
+        assertEquals(77L, message.recipient.userId)
+        assertTrue(message.body!!.mid != id)
+        assertFailsWith<IllegalArgumentException> { tester.deliverScheduled(id) }
+        fun schedule() = tester.client.blocking().sendScheduledMessage(body, at, null, -7).body!!.mid
+        tester.failScheduledBlocking(schedule())
+        tester.failScheduled(schedule())
+        tester.failScheduledBlocking(schedule(), null)
+        assertEquals(listOf(message.body!!.mid, "failed 1", "failed 1", "failed null"), events)
+        assertTrue(tester.scheduledMessages.isEmpty())
     }
 
     @Test

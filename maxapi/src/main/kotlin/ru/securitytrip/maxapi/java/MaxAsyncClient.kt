@@ -24,12 +24,14 @@ import ru.securitytrip.maxapi.model.message.CommentMessage
 import ru.securitytrip.maxapi.model.message.Message
 import ru.securitytrip.maxapi.model.message.NewCommentBody
 import ru.securitytrip.maxapi.model.message.NewMessageBody
+import ru.securitytrip.maxapi.model.message.ScheduledMessage
 import ru.securitytrip.maxapi.model.subscription.Subscription
 import ru.securitytrip.maxapi.model.update.UpdateList
 import ru.securitytrip.maxapi.model.update.UpdateType
 import ru.securitytrip.maxapi.model.user.BotCommand
 import ru.securitytrip.maxapi.model.user.BotCommandsInfo
 import ru.securitytrip.maxapi.model.user.BotInfo
+import java.util.UUID
 import java.util.concurrent.CompletableFuture
 
 /**
@@ -203,6 +205,36 @@ public class MaxAsyncClient internal constructor(public val client: MaxClient) {
 
     public fun answerOnCallback(callbackId: String, notification: String): CompletableFuture<SimpleQueryResult> =
         async { client.answerOnCallback(callbackId, notification) }
+
+    @JvmOverloads
+    public fun getScheduledMessages(
+        chatId: Long?,
+        messageIds: Collection<String>? = null,
+        before: Long? = null,
+        after: Long? = null,
+        count: Int? = null,
+    ): CompletableFuture<List<ScheduledMessage>> =
+        async { client.getScheduledMessages(chatId, messageIds, before, after, count) }
+
+    public fun getScheduledMessageById(messageId: String): CompletableFuture<ScheduledMessage> =
+        async { client.getScheduledMessageById(messageId) }
+
+    @JvmOverloads
+    public fun sendScheduledMessage(
+        body: NewMessageBody,
+        scheduledAt: Long,
+        userId: Long?,
+        chatId: Long? = null,
+        disableLinkPreview: Boolean? = null,
+        idempotencyKey: UUID = UUID.randomUUID(),
+    ): CompletableFuture<ScheduledMessage> =
+        async { client.sendScheduledMessage(body, scheduledAt, userId, chatId, disableLinkPreview, idempotencyKey) }
+
+    public fun editScheduledMessage(messageId: String, body: NewMessageBody, scheduledAt: Long): CompletableFuture<ScheduledMessage> =
+        async { client.editScheduledMessage(messageId, body, scheduledAt) }
+
+    public fun deleteScheduledMessage(messageId: String): CompletableFuture<SimpleQueryResult> =
+        async { client.deleteScheduledMessage(messageId) }
 
     @JvmOverloads
     public fun getComments(
