@@ -35,7 +35,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v6.4.1
+      - uses: gradle/actions/setup-gradle@v6.5.0
 
       - name: Determine version
         id: version
@@ -110,7 +110,7 @@ jobs:
         run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md
 
       - name: Upload API reference
-        uses: actions/upload-pages-artifact@v5.0.0
+        uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: build/dokka/html
 
