@@ -105,6 +105,15 @@ public class MaxClient(public val config: MaxClientConfig) : Closeable {
     /** [java.util.concurrent.CompletableFuture]-based facade of this client for Java. Always returns the same instance. */
     public fun async(): MaxAsyncClient = asyncClient
 
+    /**
+     * Restores the chat of a saved message id for per-chat edit and delete limits after a restart.
+     * [RateLimit.MAX] learns this from messages and updates automatically for the 10,000 most
+     * recently used ids. This method makes no request and does not change the API parameters.
+     */
+    public fun rememberMessageChat(messageId: String, chatId: Long) {
+        transport.messageChats.remember(messageId, chatId)
+    }
+
     // ---------------------------------------------------------------- bots
 
     /** Returns the current bot: identifier, name, username, avatar and commands. */

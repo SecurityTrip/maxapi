@@ -20,6 +20,20 @@ import ru.securitytrip.maxapi.events.RequestEvent
 import ru.securitytrip.maxapi.events.safely
 import ru.securitytrip.maxapi.model.ApiEnum
 import ru.securitytrip.maxapi.model.ErrorResponse
+import ru.securitytrip.maxapi.model.chat.Chat
+import ru.securitytrip.maxapi.model.chat.GetPinnedMessageResult
+import ru.securitytrip.maxapi.model.message.Message
+import ru.securitytrip.maxapi.model.message.MessageList
+import ru.securitytrip.maxapi.model.message.ScheduledMessage
+import ru.securitytrip.maxapi.model.message.ScheduledMessageList
+import ru.securitytrip.maxapi.model.message.SendMessageResult
+import ru.securitytrip.maxapi.model.message.SendScheduledMessageResult
+import ru.securitytrip.maxapi.model.update.MessageCallbackUpdate
+import ru.securitytrip.maxapi.model.update.MessageCreatedUpdate
+import ru.securitytrip.maxapi.model.update.MessageEditedUpdate
+import ru.securitytrip.maxapi.model.update.ScheduledMessageCreatedUpdate
+import ru.securitytrip.maxapi.model.update.ScheduledMessageEditedUpdate
+import ru.securitytrip.maxapi.model.update.UpdateList
 import java.io.Closeable
 import java.io.IOException
 import java.time.Duration
@@ -66,7 +80,33 @@ internal class HttpTransport(
     private val baseUrl = config.baseUrl.toHttpUrl()
 
     /** Chats of button presses, for the per-chat limit of answers. */
-    internal val callbackChats = CallbackChats()
+    internal val callbackChats = ChatIds()
+    internal val messageChats = ChatIds()
+
+    /** Remember only ids. A rescheduled message may have a different mid from the original. */
+    internal fun rememberMessages(value: Any?) {
+        if (config.rateLimit?.limitMessageWrites != true) return
+        when (value) {
+            is Message -> remember(value.body?.mid, value.recipient.chatId)
+            is ScheduledMessage -> remember(value.body?.mid, value.recipient.chatId)
+            is SendMessageResult -> rememberMessages(value.message)
+            is SendScheduledMessageResult -> rememberMessages(value.message)
+            is MessageList -> value.messages.forEach(::rememberMessages)
+            is ScheduledMessageList -> value.messages.forEach(::rememberMessages)
+            is Chat -> rememberMessages(value.pinnedMessage)
+            is GetPinnedMessageResult -> rememberMessages(value.message)
+            is UpdateList -> value.updates.forEach(::rememberMessages)
+            is MessageCreatedUpdate -> rememberMessages(value.message)
+            is MessageEditedUpdate -> rememberMessages(value.message)
+            is MessageCallbackUpdate -> rememberMessages(value.message)
+            is ScheduledMessageCreatedUpdate -> rememberMessages(value.message)
+            is ScheduledMessageEditedUpdate -> rememberMessages(value.message)
+        }
+    }
+
+    private fun remember(mid: String?, chatId: Long?) {
+        if (mid != null && chatId != null) messageChats.remember(mid, chatId)
+    }
 
     /** Button presses answered with this client, for `BotConfig.autoAnswerCallbacks`. */
     internal val answeredCallbacks = AnsweredCallbacks()
@@ -114,13 +154,15 @@ internal class HttpTransport(
         val policy = config.retryPolicy
         val operation = "$method /${path.joinToString("/")}"
         val answer = method == "POST" && path == ANSWERS_PATH
+        val messageWrite = path.size == 1 && (path[0] == "messages" || path[0] == "scheduled-messages") && method != "GET"
         val chatId = if (answer) {
             callbackChats.chatOf(query?.value("callback_id"))
+        } else if (messageWrite && method != "POST") {
+            messageChats.chatOf(query?.value("message_id"))
         } else {
             query?.value("chat_id")?.toLongOrNull() ?: path.getOrNull(1)?.takeIf { path[0] == "chats" }?.toLongOrNull()
         }
 
-        val messageWrite = path.size == 1 && (path[0] == "messages" || path[0] == "scheduled-messages") && method != "GET"
         var attempt = 0
         while (true) {
             if (messageWrite) limiter?.acquireMessage(method, chatId ?: query?.value("user_id")?.toLongOrNull())
@@ -141,7 +183,7 @@ internal class HttpTransport(
             event(method, path, raw.code, started, attempt, null)
             if (raw.isSuccessful) {
                 if (answer) answeredCallbacks.add(query?.value("callback_id"))
-                return parse(raw.body, responseType, operation)
+                return parse(raw.body, responseType, operation).also(::rememberMessages)
             }
 
             val error = toApiException(raw)

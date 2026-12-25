@@ -17,6 +17,11 @@ their own section if there is one, and the `x.y.z` section otherwise.
 - Five scheduled message methods for Kotlin and both Java clients, including UUID v4 idempotency
   keys for scheduling. Four typed channel updates cover creation, editing, removal and failed delivery.
 - `CommentRemovedUpdate.userIdOrNull` for comments posted on behalf of a channel.
+- In-memory scheduled messages in `BotTester`, explicit delivery and failure controls, and
+  executable Kotlin and Java examples.
+- Micrometer counters for delivery failure notifications and a delay timer for correlated publications.
+- Spring Boot application tests across 3.4, 3.5, 4.0, 4.1 and 4.2, and a weekly MAX API schema
+  and documentation check.
 
 ### Fixed
 
@@ -25,7 +30,7 @@ their own section if there is one, and the `x.y.z` section otherwise.
 
 ### Changed
 
-- `RateLimit.MAX` limits sends per destination and throttles edits and deletions. See
+- `RateLimit.MAX` limits sends per destination and throttles edits and deletions per chat. See
   [migration notes](MIGRATION.md#from-152-to-153) for the effect on existing bots.
 - Use Spring Boot 4.2.0 for examples and Boot 4 integration tests, retaining the 3.4 and 4.0 baselines.
 - Update Gradle to 9.9.4, Gradle Actions to 6.5.0 and upload-pages-artifact to 5.0.1.

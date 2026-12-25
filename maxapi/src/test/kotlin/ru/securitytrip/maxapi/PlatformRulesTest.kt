@@ -8,7 +8,7 @@ import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockWebServer
 import ru.securitytrip.maxapi.bot.BotConfig
 import ru.securitytrip.maxapi.bot.MaxBot
-import ru.securitytrip.maxapi.client.CallbackChats
+import ru.securitytrip.maxapi.client.ChatIds
 import ru.securitytrip.maxapi.client.MaxApiException
 import ru.securitytrip.maxapi.client.MaxClient
 import ru.securitytrip.maxapi.client.MaxClientConfig
@@ -271,6 +271,59 @@ class PlatformRulesTest {
     }
 
     @Test
+    fun `edits and deletions have independent budgets in each chat`() = runTest {
+        val limiter = RateLimiter(RateLimit.MAX) { currentTime * 1_000_000 }
+        for (method in listOf("PUT", "DELETE")) {
+            for (id in listOf(-5L, -8L, null)) limiter.acquireMessage(method, id)
+        }
+        assertEquals(0L, currentTime)
+        limiter.acquireMessage("PUT", -5)
+        assertEquals(500L, currentTime)
+        repeat(2) { limiter.acquireMessage("DELETE", -8) }
+        assertEquals(1000L, currentTime)
+    }
+
+    @Test
+    fun `the client learns message chats from API responses and dispatched updates`(): Unit = runBlocking {
+        MaxClient(MaxClientConfig(TOKEN, baseUrl = server.url("/").toString(), rateLimit = RateLimit.MAX)).use { limited ->
+            fun msg(id: String) = messageJson(-5, mid = id)
+            fun enqueue(body: String) = server.enqueue(json(body))
+            val at = System.currentTimeMillis() + 60_000L
+            limited.rememberMessageChat("saved", -8)
+            enqueue("""{"message":${msg("sent")}}""")
+            limited.sendMessageToChat(-5, "hi")
+            enqueue("""{"messages":[${msg("listed")}]}""")
+            limited.getMessages(chatId = -5)
+            enqueue("""{"chat_id":-5,"pinned_message":${msg("pin")}}""")
+            limited.getChat(-5)
+            enqueue("""{"message":${msg("pinned")}}""")
+            limited.getPinnedMessage(-5)
+            enqueue("""{"message":${msg("pending")}}""")
+            limited.sendScheduledMessage(NewMessageBody.text("hi"), at, chatId = -5)
+            enqueue("""{"messages":[${msg("scheduled")}]}""")
+            limited.getScheduledMessages(-5)
+            enqueue(msg("moved"))
+            limited.editScheduledMessage("pending", NewMessageBody.text("edited"), at + 1000)
+            enqueue(SUCCESS)
+            limited.deleteScheduledMessage("moved")
+            val types = listOf("message_created", "message_edited", "scheduled_message_created", "scheduled_message_edited")
+            val updates = types.map { """{"update_type":"$it","timestamp":1,"message":${msg(it)}}""" }
+            enqueue("""{"updates":[${updates.joinToString()}]}""")
+            limited.getUpdates()
+            val bot = MaxBot(limited)
+            bot.processUpdate(MaxJson.parseUpdate("""{"update_type":"message_edited","timestamp":2,"message":${msg("webhook")}}"""))
+            bot.processUpdate(callbackUpdate("button", null))
+            val chats = limited.transport.messageChats
+            for (mid in types + listOf("sent", "listed", "pin", "pinned", "pending", "scheduled", "moved", "webhook")) {
+                assertEquals(-5L, chats.chatOf(mid), mid)
+            }
+            assertEquals(-8L, chats.chatOf("saved"))
+            assertNull(chats.chatOf("missing"))
+            assertEquals("message_id=pending", List(7) { server.take() }.last().url.query)
+        }
+    }
+
+    @Test
     fun `the Max preset spaces sends by destination and separates edits from deletes`() = runTest {
         val limiter = RateLimiter(RateLimit.MAX) { currentTime * 1_000_000 }
         limiter.acquireMessage("POST", 7)
@@ -312,9 +365,9 @@ class PlatformRulesTest {
 
     @Test
     fun `old presses are forgotten`() {
-        val chats = CallbackChats()
-        for (i in 0..CallbackChats.MAX_CALLBACKS) chats.remember("cb$i", i.toLong())
-        assertEquals(CallbackChats.MAX_CALLBACKS, chats.size)
+        val chats = ChatIds()
+        for (i in 0..ChatIds.CAPACITY) chats.remember("cb$i", i.toLong())
+        assertEquals(ChatIds.CAPACITY, chats.size)
         assertNull(chats.chatOf("cb0"))
         assertEquals(5L, chats.chatOf("cb5"))
         assertNull(chats.chatOf(null))

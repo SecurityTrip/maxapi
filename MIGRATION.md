@@ -84,8 +84,9 @@ No API changes. 1.0 adds this guide, the compatibility policy and module documen
 - If you match all cases of `Update` or `UpdateType` in Kotlin, handle the four new scheduled
   message events or include an `else` branch. These events previously parsed as `UnknownUpdate`.
 - With `RateLimit.MAX` (the Spring starter default), sends to the same destination are spaced
-  500 ms apart. Edits and deletions each share a separate two-per-second budget across chats
-  because the endpoints take only a message ID. Custom rate limits keep their existing behavior.
+  500 ms apart. Edits and deletions have separate two-per-second limits per chat. Unknown IDs
+  share fallback limits. Call `client.rememberMessageChat(mid, chatId)` to restore a saved
+  mapping after restart. Custom rate limits keep their existing behavior.
 - A message with more than 12 attachments or multiple inline keyboards now fails locally.
   Combine button rows into one keyboard and count it as one attachment.
 

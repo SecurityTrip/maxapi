@@ -193,6 +193,7 @@ public class MaxBot private constructor(
         var handled = false
         var error: Throwable? = null
         try {
+            client.transport.rememberMessages(update)
             rememberCallbackChat(update)
             if (username == null && isAddressedCommand(update)) fetchUsername(update)
             val key = StateKey.of(update)

@@ -21,7 +21,7 @@ import ru.securitytrip.maxapi.bot.StateKey
 import ru.securitytrip.maxapi.bot.VerifiedContact
 import ru.securitytrip.maxapi.bot.WebhookHandler
 import ru.securitytrip.maxapi.client.AnsweredCallbacks
-import ru.securitytrip.maxapi.client.CallbackChats
+import ru.securitytrip.maxapi.client.ChatIds
 import ru.securitytrip.maxapi.client.MaxApiException
 import ru.securitytrip.maxapi.client.MaxClient
 import ru.securitytrip.maxapi.client.MaxClientConfig
@@ -326,8 +326,8 @@ class ReviewFixesTest {
         assertEquals(0, answered.size)
         answered.enabled = true
         answered.add(null)
-        repeat(CallbackChats.MAX_CALLBACKS + 1) { answered.add("cb$it") }
-        assertEquals(CallbackChats.MAX_CALLBACKS, answered.size)
+        repeat(ChatIds.CAPACITY + 1) { answered.add("cb$it") }
+        assertEquals(ChatIds.CAPACITY, answered.size)
         assertFalse(answered.remove("cb0"))
         assertTrue(answered.remove("cb1"))
     }

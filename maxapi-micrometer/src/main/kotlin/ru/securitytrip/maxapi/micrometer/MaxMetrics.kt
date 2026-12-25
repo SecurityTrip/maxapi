@@ -7,6 +7,11 @@ import ru.securitytrip.maxapi.events.MaxEventListener
 import ru.securitytrip.maxapi.events.RequestEvent
 import ru.securitytrip.maxapi.events.UpdateEvent
 import ru.securitytrip.maxapi.events.WebhookResubscribeEvent
+import ru.securitytrip.maxapi.model.message.Message
+import ru.securitytrip.maxapi.model.update.MessageCreatedUpdate
+import ru.securitytrip.maxapi.model.update.ScheduledMessageFailedUpdate
+import java.time.Duration
+import java.util.function.Function
 
 /**
  * Records maxapi events as Micrometer meters:
@@ -16,6 +21,8 @@ import ru.securitytrip.maxapi.events.WebhookResubscribeEvent
  * | `max.client.requests`             | timer   | `method`, `path` (like `/chats/{id}`), `status`, `outcome`, `retry` |
  * | `max.bot.updates`                 | timer   | `type` (update type), `handled`, `outcome`, `exception`     |
  * | `max.bot.webhook.resubscriptions` | counter | `outcome`, `exception`                                      |
+ * | `max.bot.scheduled.failures`      | counter | `reason`                                                    |
+ * | `max.bot.scheduled.delivery.delay` | timer   | none                                                        |
  *
  * `outcome` is `SUCCESS`, `CLIENT_ERROR`, `SERVER_ERROR` or `NETWORK_ERROR` for requests, and
  * `SUCCESS` or `ERROR` for updates and webhook subscriptions renewed after Max dropped them. `status` is `NONE` after a network error, `exception` is the
@@ -29,7 +36,15 @@ import ru.securitytrip.maxapi.events.WebhookResubscribeEvent
  *
  * The Spring Boot starter creates it automatically when Micrometer and a `MeterRegistry` are present.
  */
-public class MaxMetrics(private val registry: MeterRegistry) : MaxEventListener {
+public class MaxMetrics @JvmOverloads constructor(
+    private val registry: MeterRegistry,
+    /**
+     * Resolves a published message to the planned Unix time in milliseconds, or null for an
+     * unrelated message. MAX changes the mid on publication. Use an application correlation key
+     * and consume it once to avoid recording a redelivery twice.
+     */
+    private val scheduledAt: Function<Message, Long?>? = null,
+) : MaxEventListener {
     override fun onRequest(event: RequestEvent) {
         val status = event.status
         val outcome = when {
@@ -59,6 +74,34 @@ public class MaxMetrics(private val registry: MeterRegistry) : MaxEventListener 
             .tag("exception", if (error == null) "none" else error.javaClass.simpleName)
             .register(registry)
             .record(event.duration)
+
+        when (val update = event.update) {
+            is ScheduledMessageFailedUpdate -> Counter.builder(SCHEDULED_FAILURES)
+                .description("Failed scheduled delivery notifications from MAX")
+                .tag("reason", when (update.reason) {
+                    1 -> "attempts_exhausted"
+                    null -> "unspecified"
+                    else -> "other"
+                })
+                .register(registry)
+                .increment()
+            is MessageCreatedUpdate -> scheduledAt?.apply(update.message)?.let {
+                recordScheduledDelivery(it, update.message.timestamp)
+            }
+            else -> Unit
+        }
+    }
+
+    /**
+     * Record a confirmed publication when the application correlates it outside the listener.
+     * Both times are Unix milliseconds. Early deliveries have zero delay.
+     */
+    public fun recordScheduledDelivery(scheduledAt: Long, deliveredAt: Long) {
+        require(scheduledAt >= 0 && deliveredAt >= 0)
+        Timer.builder(SCHEDULED_DELAY)
+            .description("Time from scheduled publication to confirmed delivery")
+            .register(registry)
+            .record(Duration.ofMillis((deliveredAt - scheduledAt).coerceAtLeast(0)))
     }
 
     override fun onWebhookResubscribe(event: WebhookResubscribeEvent) {
@@ -80,5 +123,11 @@ public class MaxMetrics(private val registry: MeterRegistry) : MaxEventListener 
 
         /** Name of the counter of renewed webhook subscriptions. */
         public const val RESUBSCRIPTIONS: String = "max.bot.webhook.resubscriptions"
+
+        /** Number of scheduled delivery failure events. */
+        public const val SCHEDULED_FAILURES: String = "max.bot.scheduled.failures"
+
+        /** Delay of correlated deliveries. */
+        public const val SCHEDULED_DELAY: String = "max.bot.scheduled.delivery.delay"
     }
 }

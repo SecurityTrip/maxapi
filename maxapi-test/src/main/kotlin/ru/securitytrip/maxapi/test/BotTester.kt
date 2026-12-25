@@ -19,8 +19,15 @@ import ru.securitytrip.maxapi.client.MaxJson
 import ru.securitytrip.maxapi.client.RetryPolicy
 import ru.securitytrip.maxapi.model.chat.ChatType
 import ru.securitytrip.maxapi.model.message.CallbackAnswer
+import ru.securitytrip.maxapi.model.message.Message
+import ru.securitytrip.maxapi.model.message.MessageBody
 import ru.securitytrip.maxapi.model.message.NewMessageBody
+import ru.securitytrip.maxapi.model.message.Recipient
+import ru.securitytrip.maxapi.model.message.ScheduledMessage
+import ru.securitytrip.maxapi.model.update.MessageCreatedUpdate
+import ru.securitytrip.maxapi.model.update.ScheduledMessageFailedUpdate
 import ru.securitytrip.maxapi.model.update.Update
+import ru.securitytrip.maxapi.model.user.User
 import java.io.Closeable
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
@@ -50,7 +57,8 @@ import java.util.concurrent.atomic.AtomicLong
  * ```
  *
  * Calls are answered with plausible defaults: `POST /messages` returns the sent message,
- * `GET /me` returns a bot named [BOT_USERNAME], and other calls return `{"success":true}`.
+ * `GET /me` returns a bot named [BOT_USERNAME], and scheduled messages stay in memory until
+ * cancelled, [deliverScheduled] or [failScheduled]. Other calls return `{"success":true}`.
  * Use [stub] for calls whose response your handlers read, e.g. `getChat`.
  *
  * Handler exceptions are rethrown by the `send*` methods, so a failing handler fails the test.
@@ -64,6 +72,8 @@ public class BotTester @JvmOverloads constructor(config: BotConfig = BotConfig()
     private val stubs = ConcurrentHashMap<String, Stub>()
     private val errors = CopyOnWriteArrayList<Throwable>()
     private val ids = AtomicLong()
+    private val pending = linkedMapOf<String, ScheduledMessage>()
+    private val replays = mutableMapOf<String, ScheduledMessage>()
 
     private class Stub(val status: Int, val json: String)
 
@@ -87,6 +97,39 @@ public class BotTester @JvmOverloads constructor(config: BotConfig = BotConfig()
 
     /** Every API call made so far, in order. */
     public val calls: List<ApiCall> get() = recorded.toList()
+
+    /** Snapshot of pending messages. [clearCalls] only clears the request log. */
+    public val scheduledMessages: List<ScheduledMessage> get() = synchronized(pending) { pending.values.toList() }
+
+    /** Simulates publication without waiting. Dispatches message_created with the final message id. */
+    public suspend fun deliverScheduled(messageId: String): Message {
+        val post = takePending(messageId)
+        val now = System.currentTimeMillis()
+        val message = Message(post.sender, post.recipient, now, body = post.body!!.copy(mid = nextMid()))
+        send(MessageCreatedUpdate(now, message))
+        return message
+    }
+
+    /** Simulates a channel delivery failure, removing the pending post. */
+    public suspend fun failScheduled(messageId: String, reason: Int? = 1) {
+        val chatId = synchronized(pending) {
+            val post = requireNotNull(pending[messageId]) { "No scheduled message $messageId" }
+            val chat = requireNotNull(post.recipient.chatId) { "Expected a pending chat post" }
+            pending.remove(messageId)
+            chat
+        }
+        send(ScheduledMessageFailedUpdate(System.currentTimeMillis(), messageId, chatId, BOT_USER_ID, reason))
+    }
+
+    /** Blocking equivalent of [deliverScheduled]. */
+    public fun deliverScheduledBlocking(messageId: String): Message = runBlocking { deliverScheduled(messageId) }
+
+    /** Blocking equivalent of [failScheduled]. */
+    @JvmOverloads
+    public fun failScheduledBlocking(messageId: String, reason: Int? = 1): Unit = runBlocking { failScheduled(messageId, reason) }
+
+    private fun takePending(id: String): ScheduledMessage =
+        synchronized(pending) { requireNotNull(pending.remove(id)) { "No scheduled message $id" } }
 
     /** Messages sent with `sendMessage` (and `reply`), in order. */
     public val sentMessages: List<SentMessage>
@@ -188,7 +231,11 @@ public class BotTester @JvmOverloads constructor(config: BotConfig = BotConfig()
         )
         recorded += call
         val stub = stubs[key(call.method, call.path)]
-        val (status, json) = if (stub != null) stub.status to stub.json else 200 to defaultResponse(call)
+        val (status, json) = when {
+            stub != null -> stub.status to stub.json
+            call.path.startsWith("/scheduled-messages") -> scheduledResponse(call, request.header("Idempotency-Key"))
+            else -> 200 to defaultResponse(call)
+        }
         return Response.Builder()
             .request(request)
             .protocol(Protocol.HTTP_1_1)
@@ -196,6 +243,47 @@ public class BotTester @JvmOverloads constructor(config: BotConfig = BotConfig()
             .message("Test")
             .body(json.toResponseBody(JSON))
             .build()
+    }
+
+    private fun nextMid() = "mid.bot.${ids.incrementAndGet()}"
+
+    private fun scheduledResponse(call: ApiCall, key: String?): Pair<Int, String> = synchronized(pending) {
+        val id = call.query["message_id"] ?: call.path.substringAfterLast('/')
+        val missing = 404 to """{"code":"not.found","message":"No such pending message"}"""
+        val response: Any = when (call.method) {
+            "POST" -> {
+                val post = replays.getOrPut(key!!) {
+                    val request = call.json!!
+                    val recipient = Recipient(chatId = call.query["chat_id"]?.toLong(), userId = call.query["user_id"]?.toLong())
+                    val body = MessageBody(nextMid(), text = request.get("text")?.asText())
+                    ScheduledMessage(User(BOT_USER_ID, "Test bot", isBot = true), recipient, System.currentTimeMillis(),
+                        body = body, scheduledAt = request.get("scheduled_at").asLong()).also { pending[body.mid] = it }
+                }
+                mapOf("message" to post)
+            }
+            "PUT" -> {
+                val old = pending.remove(id) ?: return missing
+                val request = call.json!!
+                val at = request.get("scheduled_at").asLong()
+                val mid = if (at == old.scheduledAt!!) id else nextMid()
+                val previous = old.body!!
+                val body = previous.copy(mid = mid, text = request.get("text")?.asText() ?: previous.text)
+                old.copy(body = body, scheduledAt = at).also { pending[mid] = it }
+            }
+            "DELETE" -> mapOf("success" to (pending.remove(id) != null))
+            else -> if (call.path == "/scheduled-messages") {
+                val query = call.query
+                val ids = query["message_ids"]?.split(',')
+                val messages = pending.values.filter {
+                    if (ids != null) it.body!!.mid in ids
+                    else it.recipient.chatId == query.getValue("chat_id").toLong() &&
+                        it.timestamp < (query["before"]?.toLong() ?: Long.MAX_VALUE) &&
+                        it.timestamp > (query["after"]?.toLong() ?: Long.MIN_VALUE)
+                }.asReversed().take(query["count"]?.toInt() ?: 50)
+                mapOf("messages" to messages)
+            } else pending[id] ?: return missing
+        }
+        200 to mapper.writeValueAsString(response)
     }
 
     private fun defaultResponse(call: ApiCall): String = when (key(call.method, call.path)) {

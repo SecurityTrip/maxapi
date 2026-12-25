@@ -791,6 +791,7 @@ public final class ru/securitytrip/maxapi/client/MaxClient : java/io/Closeable {
 	public final fun pinMessage (JLjava/lang/String;Ljava/lang/Boolean;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun pinMessage$default (Lru/securitytrip/maxapi/client/MaxClient;JLjava/lang/String;Ljava/lang/Boolean;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun postAdmins (JLjava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun rememberMessageChat (Ljava/lang/String;J)V
 	public final fun removeMember (JJLjava/lang/Boolean;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun removeMember$default (Lru/securitytrip/maxapi/client/MaxClient;JJLjava/lang/Boolean;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun sendAction (JLru/securitytrip/maxapi/model/chat/SenderAction;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

@@ -190,7 +190,7 @@ checked on every build. Coming from 0.x? See [MIGRATION.md](MIGRATION.md).
 | Java              | 17 or newer                                            |
 | Kotlin            | 1.9.25 or newer (built with the 2.4 compiler for the 2.0 API) |
 | Max Bot API       | specification 0.0.34 and the [December 2026 changes](https://dev.max.ru/docs-api/changelog-api/) |
-| Spring Boot       | 3.4 and newer, 4.x included (tested on 3.4, 3.5, 4.0 and 4.2) |
+| Spring Boot       | tested on 3.4, 3.5, 4.0, 4.1 and 4.2 |
 | Ktor              | 3.x (built and tested with 3.6)                        |
 | Micrometer        | 1.14 or newer                                          |
 | OpenTelemetry     | API 1.43 or newer                                      |
@@ -198,7 +198,7 @@ checked on every build. Coming from 0.x? See [MIGRATION.md](MIGRATION.md).
 | Lettuce (Redis)   | 6.4 or newer (published with 7.9, tested with Redis 7.4) |
 | JDBC              | any database with standard SQL (tested on H2 2.5 and PostgreSQL 17) |
 
-The build checks compatibility against the Spring Boot 3.4, 3.5, 4.0 and 4.2 BOMs.
+The build checks compatibility against the BOM of each listed Spring Boot version.
 The starter checks the minimum Kotlin, kotlinx.coroutines and Jackson versions on startup.
 MaxAPI publishes Jackson 2.18.12. If your application BOM manages Jackson, use a patched
 release of your Jackson version.
@@ -1561,7 +1561,12 @@ try (BotTester tester = new BotTester()) {
   completes; an exception in the handler is rethrown, so the test fails.
 - `sentMessages`, `callbackAnswers` and `calls` (every request, with method, path, query and body)
   show what the bot did.
-- Calls are answered with defaults: `sendMessage` returns the message, `getMyInfo` returns a bot
+- `scheduledMessages` lists pending messages. All five scheduled operations work in memory.
+  Replaying a key returns the original response. Rescheduling changes the ID.
+  Use `tester.deliverScheduled(mid)` to publish with a new ID or `tester.failScheduled(mid)`
+  to dispatch a channel delivery failure without waiting. Java provides `deliverScheduledBlocking`
+  and `failScheduledBlocking`. Inspect outgoing attachments in `calls`.
+- By default `sendMessage` returns the message, `getMyInfo` returns a bot
   named `test_bot`, other methods return `{"success":true}`. Use
   `stub("GET", "/chats/42", json)` for calls whose result the handler reads, or with a status like
   404 to test error handling.
@@ -1758,8 +1763,10 @@ starter turns on the rate limit and deduplication in memory.
 **Rate limit.** `RateLimit` makes the client wait instead of getting 429 responses: a token bucket
 for all requests and, optionally, one per chat. `RateLimit.MAX` allows 30 requests per second,
 up to two sends per destination (including scheduled messages) and two callback answers per chat
-per second. Edits and deletes carry only a message ID, so the client limits them across all chats
-to two edits and two deletions per second.
+per second. Each chat gets two edits and two deletions per second. The client remembers the
+chats of the 10,000 most recently used message IDs from responses and updates. Restore a mapping
+after restart with `client.rememberMessageChat(mid, chatId)`. Unknown IDs share fallback limits
+for edits and deletes.
 
 ```kotlin
 MaxClientConfig(token, rateLimit = RateLimit(requestsPerSecond = 25.0, perChatRequestsPerSecond = 1.0))
@@ -1808,6 +1815,13 @@ val metrics = MaxMetrics(meterRegistry)
 val client = MaxClient(MaxClientConfig(token, eventListener = metrics))
 val bot = MaxBot(client, BotConfig(eventListener = metrics))
 ```
+
+`max.bot.scheduled.failures` counts delivery failure events by `reason`.
+`max.bot.scheduled.delivery.delay` measures how late a post arrived. MAX changes the `mid`
+on publication. Pass a resolver to `MaxMetrics(meterRegistry) { message -> ... }` that uses your
+unique application key to return the scheduled Unix milliseconds once, or null for unrelated
+messages. If another service confirms delivery, call `metrics.recordScheduledDelivery(scheduledAt,
+deliveredAt)` instead.
 
 With the Spring Boot starter, adding `maxapi-micrometer` is enough when the application has a
 `MeterRegistry` (e.g. from Actuator); other `MaxEventListener` beans are attached as well.
@@ -1966,7 +1980,20 @@ as is every update, attachment, button and markup type.
 The `integration-tests` module runs a whole Spring Boot application against a fake Max server: long
 polling restarted in the middle of a dialog on PostgreSQL and on Redis (the dialog continues, polling
 resumes from the saved marker, a repeated delivery is dropped), and a webhook on a real Tomcat with
-the secret check and deduplication. Run them alone with `./gradlew :integration-tests:test`.
+the secret check and deduplication. Run `./gradlew :integration-tests:check` to exercise the
+application on Spring Boot 3.4, 3.5, 4.0, 4.1 and 4.2.
+
+To check a real test dialog, set `MAX_BOT_TOKEN` and `MAX_TEST_USER_ID`.
+The [Kotlin sample](examples/src/main/kotlin/ru/securitytrip/maxapi/examples/ScheduledMessages.kt)
+checks creation, replay, retrieval, rescheduling and cancellation. Add `--args="--deliver"` to
+the first command to publish one test message and verify delivery.
+The [Java sample](examples/src/main/java/ru/securitytrip/maxapi/examples/JavaScheduledMessages.java)
+reschedules and cancels a reminder through the blocking client.
+
+```bash
+./gradlew :examples:run -PmainClass=ru.securitytrip.maxapi.examples.ScheduledMessagesKt
+./gradlew :examples:run -PmainClass=ru.securitytrip.maxapi.examples.JavaScheduledMessages
+```
 
 Every library module has 100% line coverage, and `./gradlew check` (part of `build`) fails if a
 change lowers it, or if branch coverage drops below 95% (Kotlin generates a few null-check branches
@@ -1991,6 +2018,10 @@ with the client and the models. Schema 0.0.34 does not yet include scheduled mes
 `SpecConformanceTest` lists those events separately and `ClientMethodsTest` checks requests
 through all three clients. When updating the schema, run the tests and check the
 [MAX changelog](https://dev.max.ru/docs-api/changelog-api/).
+
+The weekly `MAX API changes` workflow compares the schema and 19 documentation pages.
+Run `python scripts/check_max_docs.py` locally. After reviewing changes, update fingerprints
+with `python scripts/check_max_docs.py --refresh`. This leaves the schema unchanged.
 
 When writing tests as `fun name() = runBlocking { ... }`, declare the return type explicitly:
 `fun name(): Unit = runBlocking { ... }`. Otherwise a test whose last expression returns a value
