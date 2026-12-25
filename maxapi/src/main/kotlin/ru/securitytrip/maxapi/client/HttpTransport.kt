@@ -91,6 +91,7 @@ internal class HttpTransport(
         query: Query? = null,
         body: Any? = null,
         longPolling: Boolean = false,
+        idempotencyKey: String? = null,
     ): T {
         val url = baseUrl.newBuilder().apply {
             for (segment in path) addPathSegment(segment)
@@ -106,6 +107,7 @@ internal class HttpTransport(
             .header("Authorization", config.token)
             .header("User-Agent", config.userAgent)
             .header("Accept", "application/json")
+            .apply { if (idempotencyKey != null) header("Idempotency-Key", idempotencyKey) }
             .method(method, requestBody)
             .build()
         val client = if (longPolling) pollingHttp else http
@@ -118,8 +120,10 @@ internal class HttpTransport(
             query?.value("chat_id")?.toLongOrNull() ?: path.getOrNull(1)?.takeIf { path[0] == "chats" }?.toLongOrNull()
         }
 
+        val messageWrite = path.size == 1 && (path[0] == "messages" || path[0] == "scheduled-messages") && method != "GET"
         var attempt = 0
         while (true) {
+            if (messageWrite) limiter?.acquireMessage(method, chatId ?: query?.value("user_id")?.toLongOrNull())
             limiter?.acquire(chatId, answer)
             val started = System.nanoTime()
             val raw = try {

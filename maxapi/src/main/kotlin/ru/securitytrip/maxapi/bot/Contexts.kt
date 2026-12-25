@@ -20,6 +20,7 @@ import ru.securitytrip.maxapi.model.update.DialogRemovedUpdate
 import ru.securitytrip.maxapi.model.update.DialogUnmutedUpdate
 import ru.securitytrip.maxapi.model.update.MessageCallbackUpdate
 import ru.securitytrip.maxapi.model.update.MessageCreatedUpdate
+import ru.securitytrip.maxapi.model.update.ScheduledMessageCreatedUpdate
 import ru.securitytrip.maxapi.model.update.Update
 import ru.securitytrip.maxapi.model.user.User
 
@@ -357,6 +358,7 @@ public class BotStartedContext internal constructor(
 
 private fun localeOf(update: Update): String? = when (update) {
     is MessageCreatedUpdate -> update.userLocale
+    is ScheduledMessageCreatedUpdate -> update.userLocale
     is MessageCallbackUpdate -> update.userLocale
     is BotStartedUpdate -> update.userLocale
     is BotStoppedUpdate -> update.userLocale

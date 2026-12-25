@@ -35,6 +35,11 @@ class SpecConformanceTest {
     private val spec: JsonNode = YAMLMapper().readTree(File("spec/schema.yaml"))
     private val schemas = spec["components"]["schemas"]
 
+    // Published in https://dev.max.ru/docs-api/changelog-api/ ahead of schema 0.0.34.
+    private val scheduledUpdates = setOf(
+        "scheduled_message_created", "scheduled_message_edited", "scheduled_message_removed", "scheduled_message_failed",
+    )
+
     private val operationIds: Set<String> = spec["paths"].properties()
         .flatMap { (_, operations) -> operations.properties().mapNotNull { (_, op) -> op["operationId"]?.asText() } }
         .toSet()
@@ -65,7 +70,8 @@ class SpecConformanceTest {
         for ((schema, type) in families) {
             val inSpec = schemas[schema]["discriminator"]["mapping"].fieldNames().asSequence().toSet()
             val inLibrary = type.getAnnotation(JsonSubTypes::class.java).value.map { it.name }.toSet()
-            assertEquals(inSpec, inLibrary, "subtypes of $schema")
+            val expected = if (schema == "Update") inSpec + scheduledUpdates else inSpec
+            assertEquals(expected, inLibrary, "subtypes of $schema")
         }
     }
 
@@ -91,6 +97,6 @@ class SpecConformanceTest {
     @Test
     fun `update types match the update discriminator`() {
         val inSpec = schemas["Update"]["discriminator"]["mapping"].fieldNames().asSequence().toSet()
-        assertEquals(inSpec, UpdateType.entries.map { it.value }.toSet())
+        assertEquals(inSpec + scheduledUpdates, UpdateType.entries.map { it.value }.toSet())
     }
 }

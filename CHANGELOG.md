@@ -12,6 +12,24 @@ their own section if there is one, and the `x.y.z` section otherwise.
 
 ## [Unreleased]
 
+### Added
+
+- Five scheduled message methods for Kotlin and both Java clients, including UUID v4 idempotency
+  keys for scheduling. Four typed channel updates cover creation, editing, removal and failed delivery.
+- `CommentRemovedUpdate.userIdOrNull` for comments posted on behalf of a channel.
+
+### Fixed
+
+- Accept channel `bot_removed` updates without a user and omit absent comment author IDs on serialization.
+- Check the 12-attachment limit and allow at most one inline keyboard before sending a request.
+
+### Changed
+
+- `RateLimit.MAX` limits sends per destination and throttles edits and deletions. See
+  [migration notes](MIGRATION.md#from-152-to-153) for the effect on existing bots.
+- Use Spring Boot 4.2.0 for examples and Boot 4 integration tests, retaining the 3.4 and 4.0 baselines.
+- Update Gradle to 9.9.4, Gradle Actions to 6.5.0 and upload-pages-artifact to 5.0.1.
+
 ## [1.5.2] - 2026-11-27
 
 ### Security

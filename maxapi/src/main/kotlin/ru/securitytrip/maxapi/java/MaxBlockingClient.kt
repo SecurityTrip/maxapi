@@ -24,12 +24,14 @@ import ru.securitytrip.maxapi.model.message.CommentMessage
 import ru.securitytrip.maxapi.model.message.Message
 import ru.securitytrip.maxapi.model.message.NewCommentBody
 import ru.securitytrip.maxapi.model.message.NewMessageBody
+import ru.securitytrip.maxapi.model.message.ScheduledMessage
 import ru.securitytrip.maxapi.model.subscription.Subscription
 import ru.securitytrip.maxapi.model.update.UpdateList
 import ru.securitytrip.maxapi.model.update.UpdateType
 import ru.securitytrip.maxapi.model.user.BotCommand
 import ru.securitytrip.maxapi.model.user.BotCommandsInfo
 import ru.securitytrip.maxapi.model.user.BotInfo
+import java.util.UUID
 
 /**
  * Blocking facade of [MaxClient] for Java and other non-coroutine code.
@@ -200,6 +202,36 @@ public class MaxBlockingClient internal constructor(public val client: MaxClient
 
     public fun answerOnCallback(callbackId: String, notification: String): SimpleQueryResult =
         runBlocking { client.answerOnCallback(callbackId, notification) }
+
+    @JvmOverloads
+    public fun getScheduledMessages(
+        chatId: Long?,
+        messageIds: Collection<String>? = null,
+        before: Long? = null,
+        after: Long? = null,
+        count: Int? = null,
+    ): List<ScheduledMessage> =
+        runBlocking { client.getScheduledMessages(chatId, messageIds, before, after, count) }
+
+    public fun getScheduledMessageById(messageId: String): ScheduledMessage =
+        runBlocking { client.getScheduledMessageById(messageId) }
+
+    @JvmOverloads
+    public fun sendScheduledMessage(
+        body: NewMessageBody,
+        scheduledAt: Long,
+        userId: Long?,
+        chatId: Long? = null,
+        disableLinkPreview: Boolean? = null,
+        idempotencyKey: UUID = UUID.randomUUID(),
+    ): ScheduledMessage =
+        runBlocking { client.sendScheduledMessage(body, scheduledAt, userId, chatId, disableLinkPreview, idempotencyKey) }
+
+    public fun editScheduledMessage(messageId: String, body: NewMessageBody, scheduledAt: Long): ScheduledMessage =
+        runBlocking { client.editScheduledMessage(messageId, body, scheduledAt) }
+
+    public fun deleteScheduledMessage(messageId: String): SimpleQueryResult =
+        runBlocking { client.deleteScheduledMessage(messageId) }
 
     @JvmOverloads
     public fun getComments(

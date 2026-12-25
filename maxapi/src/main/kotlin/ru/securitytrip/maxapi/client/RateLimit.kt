@@ -38,6 +38,7 @@ public class RateLimit private constructor(
     public val perChatAnswersPerSecond: Double?,
     /** How many answers to button presses in one chat may go at once. */
     public val perChatAnswersBurst: Int,
+    internal val limitMessageWrites: Boolean = false,
 ) {
     @JvmOverloads
     public constructor(
@@ -62,7 +63,7 @@ public class RateLimit private constructor(
      */
     @JvmOverloads
     public fun withPerChatAnswers(perSecond: Double?, burst: Int = 1): RateLimit =
-        RateLimit(requestsPerSecond, this.burst, perChatRequestsPerSecond, perChatBurst, perSecond, burst)
+        RateLimit(requestsPerSecond, this.burst, perChatRequestsPerSecond, perChatBurst, perSecond, burst, limitMessageWrites)
 
     override fun toString(): String =
         "RateLimit(requestsPerSecond=$requestsPerSecond, burst=$burst, " +
@@ -73,11 +74,14 @@ public class RateLimit private constructor(
     public companion object {
         /**
          * The limits of Max: 30 requests per second to the API and 2 answers to button presses per
-         * second in one chat. Requests are spread evenly (a burst of 1), so no second holds more
+         * second in one chat. Sends (including scheduled ones) are limited to two per second per
+         * destination. Edits and deletions identify only a message, so each operation has one
+         * shared bucket of two requests per second.
+         * Requests are spread evenly (a burst of 1), so no second holds more
          * requests than the server allows.
          */
         @JvmField
-        public val MAX: RateLimit = RateLimit(requestsPerSecond = 30.0, burst = 1).withPerChatAnswers(2.0)
+        public val MAX: RateLimit = RateLimit(30.0, 1, null, 1, 2.0, 1, limitMessageWrites = true)
     }
 }
 
@@ -116,6 +120,19 @@ internal class RateLimiter(private val limit: RateLimit, private val nanoTime: (
 
     /** Per-chat buckets of answers to button presses. */
     private val answers = BucketMap()
+
+    private val sends = BucketMap()
+    private val edits = TokenBucket(2.0, 1, nanoTime)
+    private val deletions = TokenBucket(2.0, 1, nanoTime)
+
+    suspend fun acquireMessage(method: String, destination: Long?) {
+        if (!limit.limitMessageWrites) return
+        when (method) {
+            "POST" -> if (destination != null) sends.bucket(destination, 2.0, 1).acquire()
+            "PUT" -> edits.acquire()
+            "DELETE" -> deletions.acquire()
+        }
+    }
 
     /**
      * Waits until a request may go. [chatId] is the chat the request addresses, if known;

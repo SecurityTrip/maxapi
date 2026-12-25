@@ -6,8 +6,8 @@ import ru.securitytrip.maxapi.model.user.User
 public data class BotRemovedFromChatUpdate(
     override val timestamp: Long,
     override val chatId: Long,
-    /** User who removed the bot. */
-    override val user: User,
+    /** User who removed the bot. MAX omits this field for channels. */
+    override val user: User? = null,
     val isChannel: Boolean = false,
 ) : Update() {
     override val updateType: String get() = "bot_removed"

@@ -1,6 +1,6 @@
 package ru.securitytrip.maxapi.model.attachment
 
-/** A contact card to attach. It must be the only attachment of the message. */
+/** A contact card, optionally accompanied by an inline keyboard with one button. */
 public data class ContactAttachmentRequest(
     val payload: ContactAttachmentRequestPayload,
 ) : AttachmentRequest() {

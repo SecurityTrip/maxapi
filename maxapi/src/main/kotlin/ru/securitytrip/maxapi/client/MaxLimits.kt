@@ -24,6 +24,9 @@ public object MaxLimits {
     /** Characters in the text of a message or a comment. Split longer text with [TextSplitter]. */
     public const val TEXT_LENGTH: Int = 4000
 
+    /** Total attachments in a message, including the keyboard. */
+    public const val ATTACHMENTS: Int = 12
+
     /** Unicode characters in an upload filename, including the extension. */
     public const val UPLOAD_FILE_NAME_LENGTH: Int = 200
 
@@ -98,7 +101,14 @@ public object MaxLimits {
 
     internal fun check(body: NewMessageBody) {
         checkText(body.text, "Message")
-        body.attachments?.forEach(::check)
+        val attachments = body.attachments ?: return
+        require(attachments.size <= ATTACHMENTS) {
+            "Message has ${attachments.size} attachments. Max allows at most $ATTACHMENTS"
+        }
+        require(attachments.count { it is InlineKeyboardAttachmentRequest } <= 1) {
+            "A message can have at most one inline keyboard"
+        }
+        attachments.forEach(::check)
     }
 
     internal fun check(body: NewCommentBody) {

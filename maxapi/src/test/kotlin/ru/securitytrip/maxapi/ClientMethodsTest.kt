@@ -23,6 +23,7 @@ import ru.securitytrip.maxapi.model.message.CommentMessage
 import ru.securitytrip.maxapi.model.message.Message
 import ru.securitytrip.maxapi.model.message.NewCommentBody
 import ru.securitytrip.maxapi.model.message.NewMessageBody
+import ru.securitytrip.maxapi.model.message.ScheduledMessage
 import ru.securitytrip.maxapi.model.markup.TextFormat
 import ru.securitytrip.maxapi.model.subscription.Subscription
 import ru.securitytrip.maxapi.model.update.UpdateList
@@ -76,6 +77,57 @@ class ClientMethodsTest {
     )
 
     private val cases = listOf(
+        Case(
+            "getScheduledMessages", """{"messages":[]}""", "GET", "/scheduled-messages",
+            mapOf("chat_id" to "-5"), check = { assertTrue((it as List<*>).isEmpty()) },
+            kotlin = { getScheduledMessages(-5) },
+            blocking = { getScheduledMessages(-5) },
+            async = { getScheduledMessages(-5) },
+        ),
+        Case(
+            "sendScheduledMessage", """{"message":$PENDING}""", "POST", "/scheduled-messages",
+            mapOf("user_id" to "7"), """{"text":"hi","scheduled_at":$AT}""", ::assertPending,
+            kotlin = { sendScheduledMessage(HI, AT, 7) },
+            blocking = { sendScheduledMessage(HI, AT, 7) },
+            async = { sendScheduledMessage(HI, AT, 7) },
+        ),
+        Case(
+            "getScheduledMessages", """{"messages":[$PENDING]}""", "GET", "/scheduled-messages",
+            mapOf("chat_id" to "-5", "before" to "90", "after" to "10", "count" to "3"),
+            check = { assertPending((it as List<*>).single()) },
+            kotlin = { getScheduledMessages(-5, null, 90, 10, 3) },
+            blocking = { getScheduledMessages(-5, null, 90, 10, 3) },
+            async = { getScheduledMessages(-5, null, 90, 10, 3) },
+        ),
+        Case(
+            "getScheduledMessageById", PENDING, "GET", "/scheduled-messages/mid.1",
+            check = ::assertPending,
+            kotlin = { getScheduledMessageById("mid.1") },
+            blocking = { getScheduledMessageById("mid.1") },
+            async = { getScheduledMessageById("mid.1") },
+        ),
+        Case(
+            "sendScheduledMessage", """{"message":$PENDING}""", "POST", "/scheduled-messages",
+            mapOf("chat_id" to "-5", "disable_link_preview" to "true"),
+            """{"text":"hi","scheduled_at":$AT}""", ::assertPending,
+            kotlin = { sendScheduledMessage(HI, AT, null, -5, true) },
+            blocking = { sendScheduledMessage(HI, AT, null, -5, true) },
+            async = { sendScheduledMessage(HI, AT, null, -5, true) },
+        ),
+        Case(
+            "editScheduledMessage", PENDING, "PUT", "/scheduled-messages",
+            mapOf("message_id" to "previous"), """{"text":"hi","scheduled_at":$AT}""", ::assertPending,
+            kotlin = { editScheduledMessage("previous", HI, AT) },
+            blocking = { editScheduledMessage("previous", HI, AT) },
+            async = { editScheduledMessage("previous", HI, AT) },
+        ),
+        Case(
+            "deleteScheduledMessage", SUCCESS, "DELETE", "/scheduled-messages",
+            mapOf("message_id" to "mid.1"), check = ::assertSuccess,
+            kotlin = { deleteScheduledMessage("mid.1") },
+            blocking = { deleteScheduledMessage("mid.1") },
+            async = { deleteScheduledMessage("mid.1") },
+        ),
         Case(
             "getMyInfo", BOT, "GET", "/me",
             check = { assertEquals(1L, (it as BotInfo).userId) },
@@ -355,6 +407,9 @@ class ClientMethodsTest {
             assertEquals(mapper.readTree(case.body), mapper.readTree(request.bodyText), "body")
         }
         assertEquals(TOKEN, request.headers["Authorization"])
+        val key = request.headers["Idempotency-Key"]
+        if (case.name == "sendScheduledMessage") assertEquals(4, java.util.UUID.fromString(key).version())
+        else assertEquals(null, key)
     }
 
     private companion object {
@@ -366,6 +421,13 @@ class ClientMethodsTest {
             """{"recipient":{"chat_id":-5,"chat_type":"channel"},"timestamp":1,"body":{"mid":"c1","seq":1,"text":"c"}}"""
         const val HOOK = "https://bot.example/hook"
         val SENT = """{"message":${messageJson()}}"""
+        val AT = System.currentTimeMillis() + 3_600_000
+        val PENDING = """{"recipient":{"chat_id":-5,"chat_type":"channel"},"timestamp":1,"body":{"mid":"mid.1","seq":1},"scheduled_at":$AT}"""
+
+        fun assertPending(result: Any?) {
+            assertEquals(AT, (result as ScheduledMessage).scheduledAt)
+            assertEquals("mid.1", result.body?.mid)
+        }
 
         val COMMANDS = listOf(BotCommand("start", "Start"))
         val PATCH = ChatPatch(title = "New", notify = false)

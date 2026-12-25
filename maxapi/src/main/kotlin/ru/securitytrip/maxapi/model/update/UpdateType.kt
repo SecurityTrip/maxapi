@@ -27,4 +27,8 @@ public enum class UpdateType(@get:JsonValue override val value: String) : ApiEnu
     DIALOG_UNMUTED("dialog_unmuted"),
     CHAT_TITLE_CHANGED("chat_title_changed"),
     BOT_ADMIN_PERMISSIONS_CHANGED("bot_admin_permissions_changed"),
+    SCHEDULED_MESSAGE_CREATED("scheduled_message_created"),
+    SCHEDULED_MESSAGE_EDITED("scheduled_message_edited"),
+    SCHEDULED_MESSAGE_REMOVED("scheduled_message_removed"),
+    SCHEDULED_MESSAGE_FAILED("scheduled_message_failed"),
 }

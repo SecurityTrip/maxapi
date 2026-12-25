@@ -78,6 +78,10 @@ import ru.securitytrip.maxapi.model.update.MessageCallbackUpdate
 import ru.securitytrip.maxapi.model.update.MessageCreatedUpdate
 import ru.securitytrip.maxapi.model.update.MessageEditedUpdate
 import ru.securitytrip.maxapi.model.update.MessageRemovedUpdate
+import ru.securitytrip.maxapi.model.update.ScheduledMessageCreatedUpdate
+import ru.securitytrip.maxapi.model.update.ScheduledMessageEditedUpdate
+import ru.securitytrip.maxapi.model.update.ScheduledMessageRemovedUpdate
+import ru.securitytrip.maxapi.model.update.ScheduledMessageFailedUpdate
 import ru.securitytrip.maxapi.model.update.UnknownUpdate
 import ru.securitytrip.maxapi.model.update.Update
 import ru.securitytrip.maxapi.model.update.UpdateType
@@ -118,6 +122,27 @@ class ModelsTest {
 
     /** One sample of every update type: JSON, class, expected chatId and user id. */
     private val updates = listOf(
+        Triple("""{"update_type":"bot_removed","timestamp":1,"chat_id":42,"is_channel":true}""", BotRemovedFromChatUpdate::class, 42L to null),
+        Triple(
+            """{"update_type":"comment_removed","timestamp":1,"message_id":"c1","chat_id":42,"post_id":"mid.1"}""",
+            CommentRemovedUpdate::class, 42L to null,
+        ),
+        Triple(
+            """{"update_type":"scheduled_message_created","timestamp":1,"message":$message,"user_locale":"ru"}""",
+            ScheduledMessageCreatedUpdate::class, 42L to 7L,
+        ),
+        Triple(
+            """{"update_type":"scheduled_message_edited","timestamp":1,"message":$message}""",
+            ScheduledMessageEditedUpdate::class, 42L to 7L,
+        ),
+        Triple(
+            """{"update_type":"scheduled_message_removed","timestamp":1,"message_id":"mid.1","chat_id":42,"user_id":7}""",
+            ScheduledMessageRemovedUpdate::class, 42L to null,
+        ),
+        Triple(
+            """{"update_type":"scheduled_message_failed","timestamp":1,"message_id":"mid.1","chat_id":42,"user_id":7,"reason":1}""",
+            ScheduledMessageFailedUpdate::class, 42L to null,
+        ),
         Triple("""{"update_type":"message_created","timestamp":1,"message":$message,"user_locale":"ru"}""", MessageCreatedUpdate::class, 42L to 7L),
         Triple(
             """{"update_type":"message_callback","timestamp":1,"callback":{"timestamp":1,"callback_id":"cb","payload":"p","user":$user},"message":$message,"user_locale":"en"}""",
@@ -200,7 +225,8 @@ class ModelsTest {
 
     @Test
     fun `parseUpdate accepts bytes and rejects garbage`() {
-        assertIs<BotStartedUpdate>(MaxJson.parseUpdate(updates[11].first.toByteArray()))
+        val started = updates.first { it.second == BotStartedUpdate::class }.first
+        assertIs<BotStartedUpdate>(MaxJson.parseUpdate(started.toByteArray()))
         assertFailsWith<MaxException> { MaxJson.parseUpdate("{") }
         assertFailsWith<MaxException> { MaxJson.parseUpdate("[]".toByteArray()) }
         assertNotSame(MaxJson.createMapper(), MaxJson.createMapper())

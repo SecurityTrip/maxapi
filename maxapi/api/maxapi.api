@@ -759,10 +759,12 @@ public final class ru/securitytrip/maxapi/client/MaxClient : java/io/Closeable {
 	public final fun deleteAdmins (JJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun deleteComment (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun deleteMessage (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun deleteScheduledMessage (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun editChat (JLru/securitytrip/maxapi/model/chat/ChatPatch;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun editComment (Ljava/lang/String;Ljava/lang/String;Lru/securitytrip/maxapi/model/message/NewCommentBody;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun editMessage (Ljava/lang/String;Lru/securitytrip/maxapi/model/message/NewMessageBody;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun editMyCommands (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun editScheduledMessage (Ljava/lang/String;Lru/securitytrip/maxapi/model/message/NewMessageBody;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getAdmins (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getChat (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getCommentById (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -777,6 +779,9 @@ public final class ru/securitytrip/maxapi/client/MaxClient : java/io/Closeable {
 	public static synthetic fun getMessages$default (Lru/securitytrip/maxapi/client/MaxClient;Ljava/lang/Long;Ljava/util/Collection;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Integer;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun getMyInfo (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getPinnedMessage (JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getScheduledMessageById (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getScheduledMessages (Ljava/lang/Long;Ljava/util/Collection;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Integer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun getScheduledMessages$default (Lru/securitytrip/maxapi/client/MaxClient;Ljava/lang/Long;Ljava/util/Collection;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Integer;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun getSubscriptions (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getUpdates (Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Long;Ljava/util/Collection;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun getUpdates$default (Lru/securitytrip/maxapi/client/MaxClient;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Long;Ljava/util/Collection;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
@@ -803,6 +808,8 @@ public final class ru/securitytrip/maxapi/client/MaxClient : java/io/Closeable {
 	public final fun sendMessageToChat (JLru/securitytrip/maxapi/model/message/NewMessageBody;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun sendMessageToUser (JLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun sendMessageToUser (JLru/securitytrip/maxapi/model/message/NewMessageBody;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun sendScheduledMessage (Lru/securitytrip/maxapi/model/message/NewMessageBody;JLjava/lang/Long;Ljava/lang/Long;Ljava/lang/Boolean;Ljava/util/UUID;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun sendScheduledMessage$default (Lru/securitytrip/maxapi/client/MaxClient;Lru/securitytrip/maxapi/model/message/NewMessageBody;JLjava/lang/Long;Ljava/lang/Long;Ljava/lang/Boolean;Ljava/util/UUID;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun subscribe (Ljava/lang/String;Ljava/lang/String;Ljava/util/Collection;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun subscribe$default (Lru/securitytrip/maxapi/client/MaxClient;Ljava/lang/String;Ljava/lang/String;Ljava/util/Collection;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public fun toString ()Ljava/lang/String;
@@ -874,6 +881,7 @@ public final class ru/securitytrip/maxapi/client/MaxJson {
 }
 
 public final class ru/securitytrip/maxapi/client/MaxLimits {
+	public static final field ATTACHMENTS I
 	public static final field BOT_START_PAYLOAD_LENGTH I
 	public static final field BUTTONS_PER_ROW I
 	public static final field BUTTON_PAYLOAD_LENGTH I
@@ -1157,10 +1165,12 @@ public final class ru/securitytrip/maxapi/java/MaxAsyncClient {
 	public final fun deleteAdmins (JJ)Ljava/util/concurrent/CompletableFuture;
 	public final fun deleteComment (Ljava/lang/String;Ljava/lang/String;)Ljava/util/concurrent/CompletableFuture;
 	public final fun deleteMessage (Ljava/lang/String;)Ljava/util/concurrent/CompletableFuture;
+	public final fun deleteScheduledMessage (Ljava/lang/String;)Ljava/util/concurrent/CompletableFuture;
 	public final fun editChat (JLru/securitytrip/maxapi/model/chat/ChatPatch;)Ljava/util/concurrent/CompletableFuture;
 	public final fun editComment (Ljava/lang/String;Ljava/lang/String;Lru/securitytrip/maxapi/model/message/NewCommentBody;)Ljava/util/concurrent/CompletableFuture;
 	public final fun editMessage (Ljava/lang/String;Lru/securitytrip/maxapi/model/message/NewMessageBody;)Ljava/util/concurrent/CompletableFuture;
 	public final fun editMyCommands (Ljava/util/List;)Ljava/util/concurrent/CompletableFuture;
+	public final fun editScheduledMessage (Ljava/lang/String;Lru/securitytrip/maxapi/model/message/NewMessageBody;J)Ljava/util/concurrent/CompletableFuture;
 	public final fun getAdmins (J)Ljava/util/concurrent/CompletableFuture;
 	public final fun getChat (J)Ljava/util/concurrent/CompletableFuture;
 	public final fun getClient ()Lru/securitytrip/maxapi/client/MaxClient;
@@ -1187,6 +1197,13 @@ public final class ru/securitytrip/maxapi/java/MaxAsyncClient {
 	public static synthetic fun getMessages$default (Lru/securitytrip/maxapi/java/MaxAsyncClient;Ljava/lang/Long;Ljava/util/Collection;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Integer;ILjava/lang/Object;)Ljava/util/concurrent/CompletableFuture;
 	public final fun getMyInfo ()Ljava/util/concurrent/CompletableFuture;
 	public final fun getPinnedMessage (J)Ljava/util/concurrent/CompletableFuture;
+	public final fun getScheduledMessageById (Ljava/lang/String;)Ljava/util/concurrent/CompletableFuture;
+	public final fun getScheduledMessages (Ljava/lang/Long;)Ljava/util/concurrent/CompletableFuture;
+	public final fun getScheduledMessages (Ljava/lang/Long;Ljava/util/Collection;)Ljava/util/concurrent/CompletableFuture;
+	public final fun getScheduledMessages (Ljava/lang/Long;Ljava/util/Collection;Ljava/lang/Long;)Ljava/util/concurrent/CompletableFuture;
+	public final fun getScheduledMessages (Ljava/lang/Long;Ljava/util/Collection;Ljava/lang/Long;Ljava/lang/Long;)Ljava/util/concurrent/CompletableFuture;
+	public final fun getScheduledMessages (Ljava/lang/Long;Ljava/util/Collection;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Integer;)Ljava/util/concurrent/CompletableFuture;
+	public static synthetic fun getScheduledMessages$default (Lru/securitytrip/maxapi/java/MaxAsyncClient;Ljava/lang/Long;Ljava/util/Collection;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Integer;ILjava/lang/Object;)Ljava/util/concurrent/CompletableFuture;
 	public final fun getSubscriptions ()Ljava/util/concurrent/CompletableFuture;
 	public final fun getUpdates ()Ljava/util/concurrent/CompletableFuture;
 	public final fun getUpdates (Ljava/lang/Integer;)Ljava/util/concurrent/CompletableFuture;
@@ -1226,6 +1243,11 @@ public final class ru/securitytrip/maxapi/java/MaxAsyncClient {
 	public final fun sendMessageToChat (JLru/securitytrip/maxapi/model/message/NewMessageBody;)Ljava/util/concurrent/CompletableFuture;
 	public final fun sendMessageToUser (JLjava/lang/String;)Ljava/util/concurrent/CompletableFuture;
 	public final fun sendMessageToUser (JLru/securitytrip/maxapi/model/message/NewMessageBody;)Ljava/util/concurrent/CompletableFuture;
+	public final fun sendScheduledMessage (Lru/securitytrip/maxapi/model/message/NewMessageBody;JLjava/lang/Long;)Ljava/util/concurrent/CompletableFuture;
+	public final fun sendScheduledMessage (Lru/securitytrip/maxapi/model/message/NewMessageBody;JLjava/lang/Long;Ljava/lang/Long;)Ljava/util/concurrent/CompletableFuture;
+	public final fun sendScheduledMessage (Lru/securitytrip/maxapi/model/message/NewMessageBody;JLjava/lang/Long;Ljava/lang/Long;Ljava/lang/Boolean;)Ljava/util/concurrent/CompletableFuture;
+	public final fun sendScheduledMessage (Lru/securitytrip/maxapi/model/message/NewMessageBody;JLjava/lang/Long;Ljava/lang/Long;Ljava/lang/Boolean;Ljava/util/UUID;)Ljava/util/concurrent/CompletableFuture;
+	public static synthetic fun sendScheduledMessage$default (Lru/securitytrip/maxapi/java/MaxAsyncClient;Lru/securitytrip/maxapi/model/message/NewMessageBody;JLjava/lang/Long;Ljava/lang/Long;Ljava/lang/Boolean;Ljava/util/UUID;ILjava/lang/Object;)Ljava/util/concurrent/CompletableFuture;
 	public final fun subscribe (Ljava/lang/String;)Ljava/util/concurrent/CompletableFuture;
 	public final fun subscribe (Ljava/lang/String;Ljava/lang/String;)Ljava/util/concurrent/CompletableFuture;
 	public final fun subscribe (Ljava/lang/String;Ljava/lang/String;Ljava/util/Collection;)Ljava/util/concurrent/CompletableFuture;
@@ -1248,10 +1270,12 @@ public final class ru/securitytrip/maxapi/java/MaxBlockingClient {
 	public final fun deleteAdmins (JJ)Lru/securitytrip/maxapi/model/SimpleQueryResult;
 	public final fun deleteComment (Ljava/lang/String;Ljava/lang/String;)Lru/securitytrip/maxapi/model/SimpleQueryResult;
 	public final fun deleteMessage (Ljava/lang/String;)Lru/securitytrip/maxapi/model/SimpleQueryResult;
+	public final fun deleteScheduledMessage (Ljava/lang/String;)Lru/securitytrip/maxapi/model/SimpleQueryResult;
 	public final fun editChat (JLru/securitytrip/maxapi/model/chat/ChatPatch;)Lru/securitytrip/maxapi/model/chat/Chat;
 	public final fun editComment (Ljava/lang/String;Ljava/lang/String;Lru/securitytrip/maxapi/model/message/NewCommentBody;)Lru/securitytrip/maxapi/model/SimpleQueryResult;
 	public final fun editMessage (Ljava/lang/String;Lru/securitytrip/maxapi/model/message/NewMessageBody;)Lru/securitytrip/maxapi/model/SimpleQueryResult;
 	public final fun editMyCommands (Ljava/util/List;)Lru/securitytrip/maxapi/model/user/BotCommandsInfo;
+	public final fun editScheduledMessage (Ljava/lang/String;Lru/securitytrip/maxapi/model/message/NewMessageBody;J)Lru/securitytrip/maxapi/model/message/ScheduledMessage;
 	public final fun getAdmins (J)Lru/securitytrip/maxapi/model/chat/ChatMembersList;
 	public final fun getChat (J)Lru/securitytrip/maxapi/model/chat/Chat;
 	public final fun getClient ()Lru/securitytrip/maxapi/client/MaxClient;
@@ -1278,6 +1302,13 @@ public final class ru/securitytrip/maxapi/java/MaxBlockingClient {
 	public static synthetic fun getMessages$default (Lru/securitytrip/maxapi/java/MaxBlockingClient;Ljava/lang/Long;Ljava/util/Collection;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Integer;ILjava/lang/Object;)Ljava/util/List;
 	public final fun getMyInfo ()Lru/securitytrip/maxapi/model/user/BotInfo;
 	public final fun getPinnedMessage (J)Lru/securitytrip/maxapi/model/message/Message;
+	public final fun getScheduledMessageById (Ljava/lang/String;)Lru/securitytrip/maxapi/model/message/ScheduledMessage;
+	public final fun getScheduledMessages (Ljava/lang/Long;)Ljava/util/List;
+	public final fun getScheduledMessages (Ljava/lang/Long;Ljava/util/Collection;)Ljava/util/List;
+	public final fun getScheduledMessages (Ljava/lang/Long;Ljava/util/Collection;Ljava/lang/Long;)Ljava/util/List;
+	public final fun getScheduledMessages (Ljava/lang/Long;Ljava/util/Collection;Ljava/lang/Long;Ljava/lang/Long;)Ljava/util/List;
+	public final fun getScheduledMessages (Ljava/lang/Long;Ljava/util/Collection;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Integer;)Ljava/util/List;
+	public static synthetic fun getScheduledMessages$default (Lru/securitytrip/maxapi/java/MaxBlockingClient;Ljava/lang/Long;Ljava/util/Collection;Ljava/lang/Long;Ljava/lang/Long;Ljava/lang/Integer;ILjava/lang/Object;)Ljava/util/List;
 	public final fun getSubscriptions ()Ljava/util/List;
 	public final fun getUpdates ()Lru/securitytrip/maxapi/model/update/UpdateList;
 	public final fun getUpdates (Ljava/lang/Integer;)Lru/securitytrip/maxapi/model/update/UpdateList;
@@ -1317,6 +1348,11 @@ public final class ru/securitytrip/maxapi/java/MaxBlockingClient {
 	public final fun sendMessageToChat (JLru/securitytrip/maxapi/model/message/NewMessageBody;)Lru/securitytrip/maxapi/model/message/Message;
 	public final fun sendMessageToUser (JLjava/lang/String;)Lru/securitytrip/maxapi/model/message/Message;
 	public final fun sendMessageToUser (JLru/securitytrip/maxapi/model/message/NewMessageBody;)Lru/securitytrip/maxapi/model/message/Message;
+	public final fun sendScheduledMessage (Lru/securitytrip/maxapi/model/message/NewMessageBody;JLjava/lang/Long;)Lru/securitytrip/maxapi/model/message/ScheduledMessage;
+	public final fun sendScheduledMessage (Lru/securitytrip/maxapi/model/message/NewMessageBody;JLjava/lang/Long;Ljava/lang/Long;)Lru/securitytrip/maxapi/model/message/ScheduledMessage;
+	public final fun sendScheduledMessage (Lru/securitytrip/maxapi/model/message/NewMessageBody;JLjava/lang/Long;Ljava/lang/Long;Ljava/lang/Boolean;)Lru/securitytrip/maxapi/model/message/ScheduledMessage;
+	public final fun sendScheduledMessage (Lru/securitytrip/maxapi/model/message/NewMessageBody;JLjava/lang/Long;Ljava/lang/Long;Ljava/lang/Boolean;Ljava/util/UUID;)Lru/securitytrip/maxapi/model/message/ScheduledMessage;
+	public static synthetic fun sendScheduledMessage$default (Lru/securitytrip/maxapi/java/MaxBlockingClient;Lru/securitytrip/maxapi/model/message/NewMessageBody;JLjava/lang/Long;Ljava/lang/Long;Ljava/lang/Boolean;Ljava/util/UUID;ILjava/lang/Object;)Lru/securitytrip/maxapi/model/message/ScheduledMessage;
 	public final fun subscribe (Ljava/lang/String;)Lru/securitytrip/maxapi/model/SimpleQueryResult;
 	public final fun subscribe (Ljava/lang/String;Ljava/lang/String;)Lru/securitytrip/maxapi/model/SimpleQueryResult;
 	public final fun subscribe (Ljava/lang/String;Ljava/lang/String;Ljava/util/Collection;)Lru/securitytrip/maxapi/model/SimpleQueryResult;
@@ -2830,6 +2866,32 @@ public final class ru/securitytrip/maxapi/model/message/Recipient {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ru/securitytrip/maxapi/model/message/ScheduledMessage {
+	public fun <init> (Lru/securitytrip/maxapi/model/user/User;Lru/securitytrip/maxapi/model/message/Recipient;JLru/securitytrip/maxapi/model/message/LinkedMessage;Lru/securitytrip/maxapi/model/message/MessageBody;Lru/securitytrip/maxapi/model/message/MessageStat;Ljava/lang/String;Ljava/lang/Long;)V
+	public synthetic fun <init> (Lru/securitytrip/maxapi/model/user/User;Lru/securitytrip/maxapi/model/message/Recipient;JLru/securitytrip/maxapi/model/message/LinkedMessage;Lru/securitytrip/maxapi/model/message/MessageBody;Lru/securitytrip/maxapi/model/message/MessageStat;Ljava/lang/String;Ljava/lang/Long;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lru/securitytrip/maxapi/model/user/User;
+	public final fun component2 ()Lru/securitytrip/maxapi/model/message/Recipient;
+	public final fun component3 ()J
+	public final fun component4 ()Lru/securitytrip/maxapi/model/message/LinkedMessage;
+	public final fun component5 ()Lru/securitytrip/maxapi/model/message/MessageBody;
+	public final fun component6 ()Lru/securitytrip/maxapi/model/message/MessageStat;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Ljava/lang/Long;
+	public final fun copy (Lru/securitytrip/maxapi/model/user/User;Lru/securitytrip/maxapi/model/message/Recipient;JLru/securitytrip/maxapi/model/message/LinkedMessage;Lru/securitytrip/maxapi/model/message/MessageBody;Lru/securitytrip/maxapi/model/message/MessageStat;Ljava/lang/String;Ljava/lang/Long;)Lru/securitytrip/maxapi/model/message/ScheduledMessage;
+	public static synthetic fun copy$default (Lru/securitytrip/maxapi/model/message/ScheduledMessage;Lru/securitytrip/maxapi/model/user/User;Lru/securitytrip/maxapi/model/message/Recipient;JLru/securitytrip/maxapi/model/message/LinkedMessage;Lru/securitytrip/maxapi/model/message/MessageBody;Lru/securitytrip/maxapi/model/message/MessageStat;Ljava/lang/String;Ljava/lang/Long;ILjava/lang/Object;)Lru/securitytrip/maxapi/model/message/ScheduledMessage;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBody ()Lru/securitytrip/maxapi/model/message/MessageBody;
+	public final fun getLink ()Lru/securitytrip/maxapi/model/message/LinkedMessage;
+	public final fun getRecipient ()Lru/securitytrip/maxapi/model/message/Recipient;
+	public final fun getScheduledAt ()Ljava/lang/Long;
+	public final fun getSender ()Lru/securitytrip/maxapi/model/user/User;
+	public final fun getStat ()Lru/securitytrip/maxapi/model/message/MessageStat;
+	public final fun getTimestamp ()J
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class ru/securitytrip/maxapi/model/message/SendCommentResult {
 	public fun <init> (Lru/securitytrip/maxapi/model/message/CommentMessage;)V
 	public final fun component1 ()Lru/securitytrip/maxapi/model/message/CommentMessage;
@@ -3055,6 +3117,7 @@ public final class ru/securitytrip/maxapi/model/update/CommentEditedUpdate : ru/
 
 public final class ru/securitytrip/maxapi/model/update/CommentRemovedUpdate : ru/securitytrip/maxapi/model/update/Update {
 	public fun <init> (JLjava/lang/String;JJLjava/lang/String;)V
+	public synthetic fun <init> (JLjava/lang/String;JJLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()J
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()J
@@ -3070,6 +3133,7 @@ public final class ru/securitytrip/maxapi/model/update/CommentRemovedUpdate : ru
 	public fun getUpdateType ()Ljava/lang/String;
 	public fun getUser ()Lru/securitytrip/maxapi/model/user/User;
 	public final fun getUserId ()J
+	public final fun getUserIdOrNull ()Ljava/lang/Long;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -3227,6 +3291,82 @@ public final class ru/securitytrip/maxapi/model/update/MessageRemovedUpdate : ru
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ru/securitytrip/maxapi/model/update/ScheduledMessageCreatedUpdate : ru/securitytrip/maxapi/model/update/Update {
+	public fun <init> (JLru/securitytrip/maxapi/model/message/ScheduledMessage;Ljava/lang/String;)V
+	public synthetic fun <init> (JLru/securitytrip/maxapi/model/message/ScheduledMessage;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()J
+	public final fun component2 ()Lru/securitytrip/maxapi/model/message/ScheduledMessage;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (JLru/securitytrip/maxapi/model/message/ScheduledMessage;Ljava/lang/String;)Lru/securitytrip/maxapi/model/update/ScheduledMessageCreatedUpdate;
+	public static synthetic fun copy$default (Lru/securitytrip/maxapi/model/update/ScheduledMessageCreatedUpdate;JLru/securitytrip/maxapi/model/message/ScheduledMessage;Ljava/lang/String;ILjava/lang/Object;)Lru/securitytrip/maxapi/model/update/ScheduledMessageCreatedUpdate;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getChatId ()Ljava/lang/Long;
+	public final fun getMessage ()Lru/securitytrip/maxapi/model/message/ScheduledMessage;
+	public fun getTimestamp ()J
+	public fun getUpdateType ()Ljava/lang/String;
+	public fun getUser ()Lru/securitytrip/maxapi/model/user/User;
+	public final fun getUserLocale ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ru/securitytrip/maxapi/model/update/ScheduledMessageEditedUpdate : ru/securitytrip/maxapi/model/update/Update {
+	public fun <init> (JLru/securitytrip/maxapi/model/message/ScheduledMessage;)V
+	public final fun component1 ()J
+	public final fun component2 ()Lru/securitytrip/maxapi/model/message/ScheduledMessage;
+	public final fun copy (JLru/securitytrip/maxapi/model/message/ScheduledMessage;)Lru/securitytrip/maxapi/model/update/ScheduledMessageEditedUpdate;
+	public static synthetic fun copy$default (Lru/securitytrip/maxapi/model/update/ScheduledMessageEditedUpdate;JLru/securitytrip/maxapi/model/message/ScheduledMessage;ILjava/lang/Object;)Lru/securitytrip/maxapi/model/update/ScheduledMessageEditedUpdate;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getChatId ()Ljava/lang/Long;
+	public final fun getMessage ()Lru/securitytrip/maxapi/model/message/ScheduledMessage;
+	public fun getTimestamp ()J
+	public fun getUpdateType ()Ljava/lang/String;
+	public fun getUser ()Lru/securitytrip/maxapi/model/user/User;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ru/securitytrip/maxapi/model/update/ScheduledMessageFailedUpdate : ru/securitytrip/maxapi/model/update/Update {
+	public fun <init> (JLjava/lang/String;JJLjava/lang/Integer;)V
+	public synthetic fun <init> (JLjava/lang/String;JJLjava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()J
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()J
+	public final fun component4 ()J
+	public final fun component5 ()Ljava/lang/Integer;
+	public final fun copy (JLjava/lang/String;JJLjava/lang/Integer;)Lru/securitytrip/maxapi/model/update/ScheduledMessageFailedUpdate;
+	public static synthetic fun copy$default (Lru/securitytrip/maxapi/model/update/ScheduledMessageFailedUpdate;JLjava/lang/String;JJLjava/lang/Integer;ILjava/lang/Object;)Lru/securitytrip/maxapi/model/update/ScheduledMessageFailedUpdate;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getChatId ()Ljava/lang/Long;
+	public final fun getMessageId ()Ljava/lang/String;
+	public final fun getReason ()Ljava/lang/Integer;
+	public fun getTimestamp ()J
+	public fun getUpdateType ()Ljava/lang/String;
+	public fun getUser ()Lru/securitytrip/maxapi/model/user/User;
+	public final fun getUserId ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ru/securitytrip/maxapi/model/update/ScheduledMessageRemovedUpdate : ru/securitytrip/maxapi/model/update/Update {
+	public fun <init> (JLjava/lang/String;JJ)V
+	public final fun component1 ()J
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()J
+	public final fun component4 ()J
+	public final fun copy (JLjava/lang/String;JJ)Lru/securitytrip/maxapi/model/update/ScheduledMessageRemovedUpdate;
+	public static synthetic fun copy$default (Lru/securitytrip/maxapi/model/update/ScheduledMessageRemovedUpdate;JLjava/lang/String;JJILjava/lang/Object;)Lru/securitytrip/maxapi/model/update/ScheduledMessageRemovedUpdate;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getChatId ()Ljava/lang/Long;
+	public final fun getMessageId ()Ljava/lang/String;
+	public fun getTimestamp ()J
+	public fun getUpdateType ()Ljava/lang/String;
+	public fun getUser ()Lru/securitytrip/maxapi/model/user/User;
+	public final fun getUserId ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class ru/securitytrip/maxapi/model/update/UnknownUpdate : ru/securitytrip/maxapi/model/update/Update {
 	public fun <init> ()V
 	public fun <init> (Ljava/lang/String;J)V
@@ -3281,6 +3421,10 @@ public final class ru/securitytrip/maxapi/model/update/UpdateType : java/lang/En
 	public static final field MESSAGE_CREATED Lru/securitytrip/maxapi/model/update/UpdateType;
 	public static final field MESSAGE_EDITED Lru/securitytrip/maxapi/model/update/UpdateType;
 	public static final field MESSAGE_REMOVED Lru/securitytrip/maxapi/model/update/UpdateType;
+	public static final field SCHEDULED_MESSAGE_CREATED Lru/securitytrip/maxapi/model/update/UpdateType;
+	public static final field SCHEDULED_MESSAGE_EDITED Lru/securitytrip/maxapi/model/update/UpdateType;
+	public static final field SCHEDULED_MESSAGE_FAILED Lru/securitytrip/maxapi/model/update/UpdateType;
+	public static final field SCHEDULED_MESSAGE_REMOVED Lru/securitytrip/maxapi/model/update/UpdateType;
 	public static final field USER_ADDED Lru/securitytrip/maxapi/model/update/UpdateType;
 	public static final field USER_REMOVED Lru/securitytrip/maxapi/model/update/UpdateType;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;

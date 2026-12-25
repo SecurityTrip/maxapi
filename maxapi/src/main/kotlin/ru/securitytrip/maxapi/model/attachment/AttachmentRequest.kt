@@ -7,7 +7,7 @@ import ru.securitytrip.maxapi.model.message.NewMessageBody
 /**
  * An attachment of an outgoing message, put into [NewMessageBody.attachments].
  *
- * Images, videos, audio and files have to be uploaded first. `MaxClient.uploadImage`,
+ * Images can use a public URL. To upload images, videos, audio and files, `MaxClient.uploadImage`,
  * `uploadVideo`, `uploadAudio` and `uploadFile` do the whole upload and return a ready request:
  *
  * ```kotlin
@@ -17,7 +17,8 @@ import ru.securitytrip.maxapi.model.message.NewMessageBody
  *
  * Media that is already in Max can be sent again by token, e.g. `PhotoAttachmentRequest.ofToken(token)`.
  *
- * Audio, file, sticker and contact attachments must be the only attachment of a message.
+ * Images and videos may share one keyboard (12 attachments total). One file may accompany
+ * one keyboard, and a contact may accompany a single button. Send stickers and audio separately.
  */
 @JsonTypeInfo(
     use = JsonTypeInfo.Id.NAME,

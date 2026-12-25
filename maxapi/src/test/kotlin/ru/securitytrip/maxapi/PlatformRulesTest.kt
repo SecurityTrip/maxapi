@@ -25,6 +25,7 @@ import ru.securitytrip.maxapi.events.UpdateEvent
 import ru.securitytrip.maxapi.events.WebhookResubscribeEvent
 import ru.securitytrip.maxapi.model.attachment.InlineKeyboardAttachmentRequest
 import ru.securitytrip.maxapi.model.attachment.LocationAttachmentRequest
+import ru.securitytrip.maxapi.model.attachment.PhotoAttachmentRequest
 import ru.securitytrip.maxapi.model.keyboard.Button
 import ru.securitytrip.maxapi.model.keyboard.CallbackButton
 import ru.securitytrip.maxapi.model.keyboard.ClipboardButton
@@ -133,6 +134,16 @@ class PlatformRulesTest {
     }
 
     // -------------------------------------------------------- keyboard limits
+
+    @Test
+    fun `the keyboard counts towards the twelve attachments`() {
+        val image = PhotoAttachmentRequest.ofToken("token")
+        val keyboard = InlineKeyboardAttachmentRequest(listOf(listOf(cb())))
+        MaxLimits.check(NewMessageBody(attachments = List(11) { image } + keyboard))
+        assertContains(rejected(NewMessageBody(attachments = List(12) { image } + keyboard)), "13 attachments")
+        assertContains(rejected(NewMessageBody(attachments = listOf(keyboard, keyboard))), "one inline keyboard")
+        assertEquals(0, server.requestCount)
+    }
 
     @Test
     fun `keyboards keep to the size limits`() {
@@ -257,6 +268,25 @@ class PlatformRulesTest {
         assertEquals(1, plain.withPerChatAnswers(1.0).perChatAnswersBurst)
         assertFailsWith<IllegalArgumentException> { plain.withPerChatAnswers(0.0) }
         assertFailsWith<IllegalArgumentException> { plain.withPerChatAnswers(1.0, burst = 0) }
+    }
+
+    @Test
+    fun `the Max preset spaces sends by destination and separates edits from deletes`() = runTest {
+        val limiter = RateLimiter(RateLimit.MAX) { currentTime * 1_000_000 }
+        limiter.acquireMessage("POST", 7)
+        limiter.acquireMessage("POST", 8)
+        limiter.acquireMessage("PUT", null)
+        limiter.acquireMessage("DELETE", null)
+        assertEquals(0L, currentTime)
+        limiter.acquireMessage("POST", 7)
+        assertEquals(500L, currentTime)
+        repeat(2) { limiter.acquireMessage("PUT", null) }
+        assertEquals(1000L, currentTime)
+        repeat(2) { limiter.acquireMessage("DELETE", null) }
+        assertEquals(1500L, currentTime)
+        val custom = RateLimiter(RateLimit(20.0)) { currentTime * 1_000_000 }
+        repeat(3) { custom.acquireMessage("POST", 7) }
+        assertEquals(1500L, currentTime)
     }
 
     @Test

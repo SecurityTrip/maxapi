@@ -17,6 +17,10 @@ import ru.securitytrip.maxapi.model.user.User
  * | `comment_created`               | [CommentCreatedUpdate]               |
  * | `comment_edited`                | [CommentEditedUpdate]                |
  * | `comment_removed`               | [CommentRemovedUpdate]               |
+ * | `scheduled_message_created`     | [ScheduledMessageCreatedUpdate] |
+ * | `scheduled_message_edited`     | [ScheduledMessageEditedUpdate] |
+ * | `scheduled_message_removed`     | [ScheduledMessageRemovedUpdate] |
+ * | `scheduled_message_failed`     | [ScheduledMessageFailedUpdate] |
  * | `bot_added`                     | [BotAddedToChatUpdate]               |
  * | `bot_removed`                   | [BotRemovedFromChatUpdate]           |
  * | `user_added`                    | [UserAddedToChatUpdate]              |
@@ -48,6 +52,10 @@ import ru.securitytrip.maxapi.model.user.User
     JsonSubTypes.Type(CommentCreatedUpdate::class, name = "comment_created"),
     JsonSubTypes.Type(CommentEditedUpdate::class, name = "comment_edited"),
     JsonSubTypes.Type(CommentRemovedUpdate::class, name = "comment_removed"),
+    JsonSubTypes.Type(ScheduledMessageCreatedUpdate::class, name = "scheduled_message_created"),
+    JsonSubTypes.Type(ScheduledMessageEditedUpdate::class, name = "scheduled_message_edited"),
+    JsonSubTypes.Type(ScheduledMessageRemovedUpdate::class, name = "scheduled_message_removed"),
+    JsonSubTypes.Type(ScheduledMessageFailedUpdate::class, name = "scheduled_message_failed"),
     JsonSubTypes.Type(BotAddedToChatUpdate::class, name = "bot_added"),
     JsonSubTypes.Type(BotRemovedFromChatUpdate::class, name = "bot_removed"),
     JsonSubTypes.Type(UserAddedToChatUpdate::class, name = "user_added"),
@@ -89,6 +97,10 @@ internal fun updateTypeOf(type: Class<out Update>): UpdateType? = when (type) {
     CommentCreatedUpdate::class.java -> UpdateType.COMMENT_CREATED
     CommentEditedUpdate::class.java -> UpdateType.COMMENT_EDITED
     CommentRemovedUpdate::class.java -> UpdateType.COMMENT_REMOVED
+    ScheduledMessageCreatedUpdate::class.java -> UpdateType.SCHEDULED_MESSAGE_CREATED
+    ScheduledMessageEditedUpdate::class.java -> UpdateType.SCHEDULED_MESSAGE_EDITED
+    ScheduledMessageRemovedUpdate::class.java -> UpdateType.SCHEDULED_MESSAGE_REMOVED
+    ScheduledMessageFailedUpdate::class.java -> UpdateType.SCHEDULED_MESSAGE_FAILED
     BotAddedToChatUpdate::class.java -> UpdateType.BOT_ADDED
     BotRemovedFromChatUpdate::class.java -> UpdateType.BOT_REMOVED
     UserAddedToChatUpdate::class.java -> UpdateType.USER_ADDED

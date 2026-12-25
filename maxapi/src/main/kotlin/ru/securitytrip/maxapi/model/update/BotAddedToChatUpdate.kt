@@ -6,7 +6,7 @@ import ru.securitytrip.maxapi.model.user.User
 public data class BotAddedToChatUpdate(
     override val timestamp: Long,
     override val chatId: Long,
-    /** User who added the bot, when present in an older event payload. */
+    /** User who added the bot. MAX omits this field for channels. */
     override val user: User? = null,
     val isChannel: Boolean = false,
 ) : Update() {
