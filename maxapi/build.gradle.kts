@@ -34,7 +34,8 @@ dokka {
             url("https://kotlinlang.org/api/kotlinx.coroutines/")
         }
         externalDocumentationLinks.register("jackson-databind") {
-            url("https://javadoc.io/doc/com.fasterxml.jackson.core/jackson-databind/${libs.versions.jackson.get()}/")
+            // Link to the API on the compile classpath. Not every patch ships a Javadoc index.
+            url("https://javadoc.io/doc/com.fasterxml.jackson.core/jackson-databind/$jacksonCompatibility/")
         }
     }
 }
