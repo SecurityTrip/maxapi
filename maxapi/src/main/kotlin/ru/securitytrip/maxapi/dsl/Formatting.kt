@@ -1,7 +1,7 @@
 package ru.securitytrip.maxapi.dsl
 
 /**
- * Text for messages in [ru.securitytrip.maxapi.model.message.TextFormat.HTML]. Text that users wrote,
+ * Text for messages in [HTML][ru.securitytrip.maxapi.model.markup.TextFormat.HTML]. Text that users wrote,
  * such as their names, must be escaped before it goes into formatted text: otherwise they can add
  * links, mentions and formatting to a message the bot sends.
  *
@@ -32,7 +32,7 @@ public object Html {
 }
 
 /**
- * Text for messages in [ru.securitytrip.maxapi.model.message.TextFormat.MARKDOWN]. Prefer [Html] for
+ * Text for messages in [Markdown][ru.securitytrip.maxapi.model.markup.TextFormat.MARKDOWN]. Prefer [Html] for
  * text that users wrote: Max follows CommonMark 0.29, where a backslash makes punctuation literal, but
  * its documentation does not describe escaping.
  */
